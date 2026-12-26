@@ -1,5 +1,5 @@
 {
-  "name": "whatsapp-cloud-mcp",
+  "name": "@kallebegallo/whatsapp-cloud-mcp",
   "version": "0.3.0",
   "description": "MCP server for the official WhatsApp Business Cloud API: let Claude, Cursor and other AI agents send and read WhatsApp messages, templates and media.",
   "main": "dist/index.js",
@@ -25,7 +25,10 @@
     "ai-agent",
     "meta"
   ],
-  "author": "Kallebe Gallo",
+  "author": {
+    "name": "Kallebe Gallo",
+    "url": "https://github.com/kallebesiqueira-dev"
+  },
   "license": "MIT",
   "dependencies": {
     "@modelcontextprotocol/sdk": "^1.32.3",
@@ -59,5 +62,9 @@
   "engines": {
     "node": ">=20"
   },
-  "mcpName": "io.github.kallebesiqueira-dev/whatsapp-cloud-mcp"
+  "mcpName": "io.github.kallebesiqueira-dev/whatsapp-cloud-mcp",
+  "publishConfig": {
+    "access": "public",
+    "provenance": true
+  }
 }
