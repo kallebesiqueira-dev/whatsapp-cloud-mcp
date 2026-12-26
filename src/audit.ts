@@ -7,7 +7,7 @@ export interface AuditRecord {
   type?: string;
   template?: string;
   messageId?: string | null;
-  outcome: "sent" | "dry_run" | "duplicate" | "blocked" | "error";
+  outcome: "sent" | "dry_run" | "duplicate" | "blocked" | "error" | "uncertain";
   error?: string;
 }
 

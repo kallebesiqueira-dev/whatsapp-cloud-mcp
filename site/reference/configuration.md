@@ -26,6 +26,8 @@ All settings are environment variables.
 | `WHATSAPP_DEDUPE_SECONDS` | `60` | Identical sends within this window go out once (`0` = off) |
 | `WHATSAPP_VALIDATE_TEMPLATES` | `true` | Check template name, language, status and values before sending |
 | `WHATSAPP_OPTOUT_KEYWORDS` | | Extra opt-out words, comma-separated, matched against the whole message |
+| `WHATSAPP_IDEMPOTENCY_HOURS` | `24` | How long a caller `idempotency_key` is remembered |
+| `WHATSAPP_UNCERTAIN_MINUTES` | `15` | After a timeout or 5xx, how long an identical resend is blocked unless `confirm_resend` is set (`0` = off) |
 
 ## Webhook and storage
 
@@ -39,6 +41,7 @@ All settings are environment variables.
 | `WHATSAPP_INBOX_FILE` | memory only | Received messages and statuses, as JSON lines |
 | `WHATSAPP_OPTOUT_FILE` | memory only | Opt-out list, as JSON lines. **Set this in production** |
 | `WHATSAPP_AUDIT_FILE` | off | Append-only audit log, as JSON lines, without message bodies |
+| `WHATSAPP_IDEMPOTENCY_FILE` | memory only | Caller idempotency keys and uncertain sends, as JSON lines. **Set this in production** |
 
 ## Transport
 
@@ -62,6 +65,7 @@ WHATSAPP_WEBHOOK_VERIFY_TOKEN=...
 WHATSAPP_INBOX_FILE=./data/inbox.jsonl
 WHATSAPP_OPTOUT_FILE=./data/optout.jsonl
 WHATSAPP_AUDIT_FILE=./data/audit.jsonl
+WHATSAPP_IDEMPOTENCY_FILE=./data/idempotency.jsonl
 MCP_TRANSPORT=http
 MCP_HTTP_AUTH_TOKEN=change-me-to-64-random-hex-chars
 ```

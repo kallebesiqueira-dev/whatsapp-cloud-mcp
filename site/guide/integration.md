@@ -49,7 +49,8 @@ sequenceDiagram
 
 1. Give the model the read tools (`list_templates`, `get_messages`, `list_conversations`, `get_message_status`, `get_phone_info`, `server_status`) and run them straight away.
 2. For send tools, **don't call the MCP server**. Store the call as a pending action (single use, short expiry) and show the person a card with the recipient and the text.
-3. Run the tool only when they click Confirm. Check your own "do not contact" list again at that moment.
+3. Run the tool only when they click Confirm, passing the pending action's id as `idempotency_key`: a double click, a retry or a restart can then never send it twice. Check your own "do not contact" list again at that moment.
+5. If the result says `Delivery uncertain`, show it to the person as "may have been sent" and don't retry automatically. Hide `confirm_resend` from the model: only a person who checked the phone should send it again.
 4. Expose a short allowlist of tools to the model. Leave `delete_template` and `create_template` out unless you need them.
 
 ## Forwarding the webhook

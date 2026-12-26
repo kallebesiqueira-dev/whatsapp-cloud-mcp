@@ -94,7 +94,7 @@ export default withMermaid(
             { text: "Guide", link: "/guide/getting-started" },
             { text: "Tools", link: "/reference/tools" },
             { text: "Configuration", link: "/reference/configuration" },
-            { text: "v0.2.1", items: [{ text: "Changelog", link: "/changelog" }, { text: "Releases", link: `${repo}/releases` }] },
+            { text: "v0.3.0", items: [{ text: "Changelog", link: "/changelog" }, { text: "Releases", link: `${repo}/releases` }] },
           ],
           sidebar: enSidebar,
         },

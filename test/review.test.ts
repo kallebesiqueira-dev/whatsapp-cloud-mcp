@@ -21,7 +21,7 @@ describe("sends are never retried when they may already have been delivered", ()
 
     let calls = 0;
     const wa = createWhatsApp(cfg(), { fetchImpl: async () => (calls++, json({}, 502)), graph: { sleep: async () => {} } });
-    await expect(wa.sendText("5575999990000", "oi")).rejects.toMatchObject({ status: 502 });
+    await expect(wa.sendText("5575999990000", "oi")).rejects.toMatchObject({ code: "uncertain_delivery" });
     expect(calls).toBe(1);
   });
 

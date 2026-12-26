@@ -20,6 +20,12 @@ stateDiagram-v2
 - With the webhook on, `get_messages` returns the window state (`open`, `expiresAt`) together with the messages, and every free-form send to a contact whose window is closed comes back with a note telling the agent to use `send_template`.
 - If the agent tries anyway, Meta answers error **131047** and the server adds the hint *use an approved template instead*.
 
+### Why it doesn't switch to a template by itself
+
+The server returns the error and lets the agent (and the person approving) choose. Picking a template is a business decision: which one, in which language, with which values, and whether a **marketing** template (which costs money and needs consent) is appropriate. A silent fallback would send the customer something nobody approved.
+
+It also doesn't refuse a free-form send in advance: the inbox only knows messages received since the server started, so it could be wrong about a window that is actually open. It warns instead, and Meta has the final word.
+
 ## Templates
 
 Templates are created in WhatsApp Manager or with `create_template`, and Meta reviews them (usually minutes, sometimes hours). Only **APPROVED** templates can be sent.

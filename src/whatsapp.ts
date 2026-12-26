@@ -5,6 +5,7 @@ import { AuditLog } from "./audit.js";
 import type { Config } from "./config.js";
 import { createGraph, GraphApiError, type FetchLike, type GraphOptions } from "./graph.js";
 import { SendGuard } from "./guard.js";
+import { IdempotencyStore, UncertainDeliveryError } from "./idempotency.js";
 import { SuppressionList } from "./optout.js";
 import { toE164Digits } from "./phone.js";
 
@@ -27,6 +28,24 @@ export interface WhatsAppDeps {
   now?: () => number;
   /** DNS resolver used to keep upload_media away from private networks (tests override it). */
   resolveHost?: HostResolver;
+  idempotency?: IdempotencyStore;
+}
+
+/** Options every send method accepts. */
+export interface SendOptions {
+  /**
+   * Caller-chosen key (8–128 chars). The same key always means the same message:
+   * it is sent at most once while the key is remembered, across retries and restarts.
+   */
+  idempotencyKey?: string;
+  /** Send even though an earlier attempt of this message may already have been delivered. */
+  confirmResend?: boolean;
+}
+
+/** A failure after which Meta may still have delivered the message. */
+function mayHaveBeenDelivered(error: unknown): boolean {
+  if (!(error instanceof GraphApiError)) return false;
+  return error.status === 0 || error.status >= 500 || (error.code != null && [1, 2, 131000].includes(error.code));
 }
 
 export interface Template {
@@ -113,12 +132,22 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
   const guard = new SendGuard(config, now, suppression);
   const recent = new Map<string, { at: number; result: Promise<SendResult> }>();
   const resolveHost = deps.resolveHost ?? defaultResolver;
+  const store = deps.idempotency ?? new IdempotencyStore(null, now);
+  const inflight = new Map<string, Promise<SendResult>>();
+  const keyTtl = config.idempotencyHours * 3600_000;
+  const uncertainTtl = config.uncertainMinutes * 60_000;
 
   function fingerprint(payload: Record<string, unknown>): string {
     return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
   }
 
-  async function send(toInput: string, type: string, content: Record<string, unknown>, context?: string): Promise<SendResult> {
+  async function send(
+    toInput: string,
+    type: string,
+    content: Record<string, unknown>,
+    context?: string,
+    opts: SendOptions = {},
+  ): Promise<SendResult> {
     const to = toE164Digits(toInput);
     const meta = { action: `send_${type}`, to, type, template: type === "template" ? String(content.name) : undefined };
     const payload: Record<string, unknown> = {
@@ -129,21 +158,37 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
       [type]: content,
     };
     if (context) payload.context = { message_id: context };
+    const fp = fingerprint(payload);
+    const callerKey = opts.idempotencyKey != null ? `k:${validKey(opts.idempotencyKey)}` : null;
+    const fpKey = `f:${fp}`;
 
-    // Agents retry on timeouts and sometimes fire the same call twice in parallel: never
-    // send the exact same message to the same person twice within the dedupe window.
-    // The in-flight promise is stored, so a parallel duplicate waits for the first send.
-    const key = fingerprint(payload);
-    if (!config.dryRun && config.dedupeSeconds > 0) {
+    // 1. A caller key we have seen: return the earlier outcome, never send twice.
+    if (callerKey && !config.dryRun) {
+      const running = inflight.get(callerKey);
+      if (running) {
+        const first = await running.catch(() => null);
+        if (first) return duplicateOf(first, meta);
+      }
+      const seen = store.get(callerKey);
+      if (seen && seen.fingerprint !== fp) {
+        throw new Error("This idempotency_key was already used for a different message. Use a new key for each message.");
+      }
+      if (seen?.state === "sent") return duplicateOf({ messageId: seen.messageId, to: seen.to, dryRun: false }, meta);
+      if (seen?.state === "uncertain" && !opts.confirmResend) throw uncertainBlock(to, seen.at);
+    }
+
+    // 2. The same message timed out moments ago: it may be on the customer's phone already.
+    const doubt = config.dryRun ? undefined : store.get(fpKey);
+    if (doubt?.state === "uncertain" && !opts.confirmResend) throw uncertainBlock(to, doubt.at);
+
+    // 3. Identical send inside the dedupe window (or still running): one message only.
+    if (!config.dryRun && config.dedupeSeconds > 0 && !opts.confirmResend) {
       const cutoff = now() - config.dedupeSeconds * 1000;
       for (const [k, v] of recent) if (v.at < cutoff) recent.delete(k);
-      const hit = recent.get(key);
+      const hit = recent.get(fp);
       if (hit) {
         const first = await hit.result.catch(() => null);
-        if (first) {
-          audit.write({ ...meta, messageId: first.messageId, outcome: "duplicate" });
-          return { ...first, duplicate: true };
-        }
+        if (first) return duplicateOf(first, meta);
       }
     }
 
@@ -167,18 +212,58 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
       });
       return { messageId: data.messages?.[0]?.id ?? null, to, dryRun: false } satisfies SendResult;
     })();
-    if (config.dedupeSeconds > 0) recent.set(key, { at: now(), result: attempt });
+    if (config.dedupeSeconds > 0) recent.set(fp, { at: now(), result: attempt });
+    if (callerKey) inflight.set(callerKey, attempt);
     try {
       const result = await attempt;
+      if (callerKey) store.set({ key: callerKey, state: "sent", fingerprint: fp, messageId: result.messageId, to, expiresAt: now() + keyTtl });
+      if (doubt) store.delete(fpKey);
       audit.write({ ...meta, messageId: result.messageId, outcome: "sent" });
       return result;
     } catch (error) {
-      release();
-      recent.delete(key); // a failed send may be retried right away
+      recent.delete(fp);
       const message = error instanceof GraphApiError && error.code != null ? `${error.code} ${error.message}` : (error as Error).message;
+      if (mayHaveBeenDelivered(error)) {
+        // Keep the rate-limit slot: the message may well have gone out.
+        store.set({ key: fpKey, state: "uncertain", fingerprint: fp, messageId: null, to, expiresAt: now() + uncertainTtl });
+        if (callerKey) store.set({ key: callerKey, state: "uncertain", fingerprint: fp, messageId: null, to, expiresAt: now() + keyTtl });
+        audit.write({ ...meta, outcome: "uncertain", error: message });
+        throw new UncertainDeliveryError(
+          `Delivery uncertain: ${message}. Meta may already have delivered this message to ${to}. ` +
+            `Check get_messages / get_message_status (or ask the person) before sending it again. ` +
+            `An identical send is blocked for ${config.uncertainMinutes} min unless confirm_resend is true.`,
+          error,
+        );
+      }
+      release();
+      if (callerKey) store.delete(callerKey);
       audit.write({ ...meta, outcome: "error", error: message });
       throw error;
+    } finally {
+      if (callerKey) inflight.delete(callerKey);
     }
+  }
+
+  function duplicateOf(first: SendResult, meta: Record<string, unknown>): SendResult {
+    audit.write({ ...(meta as { action: string }), messageId: first.messageId, outcome: "duplicate" });
+    return { ...first, duplicate: true };
+  }
+
+  function uncertainBlock(to: string, at: number): UncertainDeliveryError {
+    const minutes = Math.round((now() - at) / 60_000);
+    const when = minutes < 1 ? "moments ago" : `about ${minutes} min ago`;
+    return new UncertainDeliveryError(
+      `Not sent: the same message to ${to} timed out ${when} and may already have been delivered. ` +
+        `Check get_messages / get_message_status first. To send it again anyway, repeat the call with confirm_resend: true.`,
+    );
+  }
+
+  function validKey(key: string): string {
+    const k = key.trim();
+    if (!/^[\w.:-]{8,128}$/.test(k)) {
+      throw new Error("idempotency_key must be 8–128 characters: letters, digits, '_', '-', '.', ':'.");
+    }
+    return k;
   }
 
   function requireWaba(): string {
@@ -232,15 +317,15 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
     suppression,
 
 
-    async sendText(to: string, body: string, opts: { previewUrl?: boolean; replyTo?: string } = {}) {
-      return send(to, "text", { body: clip(body, 4096), preview_url: opts.previewUrl ?? false }, opts.replyTo);
+    async sendText(to: string, body: string, opts: { previewUrl?: boolean; replyTo?: string } & SendOptions = {}) {
+      return send(to, "text", { body: clip(body, 4096), preview_url: opts.previewUrl ?? false }, opts.replyTo, opts);
     },
 
     async sendTemplate(
       to: string,
       name: string,
       language: string,
-      opts: { bodyParams?: string[]; headerParams?: string[]; components?: unknown[] } = {},
+      opts: { bodyParams?: string[]; headerParams?: string[]; components?: unknown[] } & SendOptions = {},
     ) {
       // Blocked contacts fail fast, before any template lookup hits the API.
       const digits = toE164Digits(to);
@@ -264,24 +349,24 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
         }
         if (components.length) template.components = components;
       }
-      return send(to, "template", template);
+      return send(to, "template", template, undefined, opts);
     },
 
     async sendMedia(
       to: string,
       kind: MediaKind,
       source: { link?: string; mediaId?: string },
-      opts: { caption?: string; filename?: string; replyTo?: string } = {},
+      opts: { caption?: string; filename?: string; replyTo?: string } & SendOptions = {},
     ) {
       if (!source.link === !source.mediaId) throw new Error("Provide exactly one of `link` or `media_id`.");
       if (source.link && !/^https:\/\//i.test(source.link)) throw new Error("Media links must be public https URLs.");
       const media: Record<string, string> = source.link ? { link: source.link } : { id: graphId(source.mediaId!, "media_id") };
       if (opts.caption && kind !== "audio" && kind !== "sticker") media.caption = clip(opts.caption, 1024);
       if (opts.filename && kind === "document") media.filename = opts.filename;
-      return send(to, kind, media, opts.replyTo);
+      return send(to, kind, media, opts.replyTo, opts);
     },
 
-    async sendButtons(to: string, body: string, buttons: ButtonInput[], opts: { header?: string; footer?: string } = {}) {
+    async sendButtons(to: string, body: string, buttons: ButtonInput[], opts: { header?: string; footer?: string } & SendOptions = {}) {
       if (buttons.length < 1 || buttons.length > 3) throw new Error("Reply buttons: between 1 and 3 buttons.");
       const interactive: Record<string, unknown> = {
         type: "button",
@@ -292,7 +377,7 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
       };
       if (opts.header) interactive.header = { type: "text", text: clip(opts.header, 60) };
       if (opts.footer) interactive.footer = { text: clip(opts.footer, 60) };
-      return send(to, "interactive", interactive);
+      return send(to, "interactive", interactive, undefined, opts);
     },
 
     async sendList(
@@ -300,7 +385,7 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
       body: string,
       buttonText: string,
       sections: ListSectionInput[],
-      opts: { header?: string; footer?: string } = {},
+      opts: { header?: string; footer?: string } & SendOptions = {},
     ) {
       const rows = sections.reduce((n, s) => n + s.rows.length, 0);
       if (rows < 1 || rows > 10) throw new Error("List messages: between 1 and 10 rows in total.");
@@ -322,15 +407,18 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
       };
       if (opts.header) interactive.header = { type: "text", text: clip(opts.header, 60) };
       if (opts.footer) interactive.footer = { text: clip(opts.footer, 60) };
-      return send(to, "interactive", interactive);
+      return send(to, "interactive", interactive, undefined, opts);
     },
 
-    async sendLocation(to: string, latitude: number, longitude: number, opts: { name?: string; address?: string } = {}) {
-      return send(to, "location", { latitude, longitude, ...opts });
+    async sendLocation(to: string, latitude: number, longitude: number, opts: { name?: string; address?: string } & SendOptions = {}) {
+      const place: Record<string, unknown> = { latitude, longitude };
+      if (opts.name) place.name = opts.name;
+      if (opts.address) place.address = opts.address;
+      return send(to, "location", place, undefined, opts);
     },
 
-    async sendReaction(to: string, messageId: string, emoji: string) {
-      return send(to, "reaction", { message_id: messageId, emoji });
+    async sendReaction(to: string, messageId: string, emoji: string, opts: SendOptions = {}) {
+      return send(to, "reaction", { message_id: messageId, emoji }, undefined, opts);
     },
 
     async markAsRead(messageId: string, typingIndicator = false) {

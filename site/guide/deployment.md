@@ -21,7 +21,7 @@ MCP_HTTP_HOST=127.0.0.1                       # default; use 0.0.0.0 only behind
 |---|---|
 | `POST /mcp` | MCP over Streamable HTTP (stateless), `Authorization: Bearer <token>` |
 | `GET/POST /webhook` | Meta webhook, when `WHATSAPP_APP_SECRET` is set |
-| `GET /healthz` | Liveness check: `{"ok":true,"version":"0.2.1"}` |
+| `GET /healthz` | Liveness check: `{"ok":true,"version":"0.3.0"}` |
 
 Every request is independent (stateless mode), so the server can sit behind a load balancer or restart at any time. The webhook stays on the same port, so a single tunnel or reverse proxy covers both.
 
@@ -37,6 +37,7 @@ docker run -d --name whatsapp-mcp --restart unless-stopped -p 127.0.0.1:3000:300
   -e WHATSAPP_INBOX_FILE=/data/inbox.jsonl \
   -e WHATSAPP_OPTOUT_FILE=/data/optout.jsonl \
   -e WHATSAPP_AUDIT_FILE=/data/audit.jsonl \
+  -e WHATSAPP_IDEMPOTENCY_FILE=/data/idempotency.jsonl \
   -v whatsapp-mcp-data:/data \
   ghcr.io/kallebesiqueira-dev/whatsapp-cloud-mcp
 ```
@@ -71,7 +72,8 @@ Terminate TLS at the proxy. Meta only calls https webhooks.
 
 - [ ] Permanent System User token, not the 24-hour one.
 - [ ] `WHATSAPP_DRY_RUN` removed.
-- [ ] `WHATSAPP_OPTOUT_FILE`, `WHATSAPP_INBOX_FILE` and `WHATSAPP_AUDIT_FILE` on persistent storage.
+- [ ] `WHATSAPP_OPTOUT_FILE`, `WHATSAPP_IDEMPOTENCY_FILE`, `WHATSAPP_INBOX_FILE` and `WHATSAPP_AUDIT_FILE` on persistent storage.
+- [ ] One replica, or sticky routing / shared storage for the opt-out and idempotency files.
 - [ ] `MCP_HTTP_AUTH_TOKEN` long and random, `MCP_HTTP_HOST` on `127.0.0.1` unless a proxy sits in front.
 - [ ] Webhook subscribed to **messages**, with the app secret set.
 - [ ] `WHATSAPP_MAX_PER_MINUTE` suited to your messaging tier.
