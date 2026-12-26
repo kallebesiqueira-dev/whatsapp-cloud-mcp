@@ -13,6 +13,7 @@ Security and reliability fixes from a full code review.
 - The inbox no longer grows its dedupe index forever on long-running servers.
 - Text limits cut on whole characters, so an emoji is never split in half.
 - Phone numbers written with a leading `00` match the allowlist and the opt-out list.
+- Every free-form send tool (media, buttons, list, location) now warns when the contact's 24h window is closed, not only `send_text`.
 
 ## 0.2.0 · 2026-12-26
 

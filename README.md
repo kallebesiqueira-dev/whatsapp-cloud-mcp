@@ -288,8 +288,9 @@ flowchart TD
     H -- no --> I{Identical send in<br/>last 60s?}
     I -- yes --> Y2[Return first result · no double message]
     I -- no --> J[POST to Graph API]
-    J -- "429 / 5xx / throttled" --> K[Backoff + jitter,<br/>honor Retry-After] --> J
+    J -- "429 / throttled" --> K[Backoff + jitter,<br/>honor Retry-After] --> J
     J -- ok --> Y3[wamid · audited]
+    J -- "timeout / 5xx" --> Y5[Error, not retried:<br/>may already be delivered]
     J -- business error --> Y4[Error + human hint<br/>e.g. 131047 → use a template]
 ```
 
@@ -298,7 +299,7 @@ flowchart TD
 | Agent loops and spam | Allowlist, per-minute cap, idempotency window |
 | Consent | STOP keywords in EN/PT/ES/IT/DE/FR blocked automatically (typed text only; "Cancelar" stays a normal reply), plus `add_opt_out` |
 | Bad template calls | Validated against a 5-minute template cache before sending |
-| Flaky network or throttling | Up to 3 attempts, exponential backoff with jitter, `Retry-After` |
+| Flaky network or throttling | Throttling retried up to 3 times with backoff, jitter and `Retry-After`; a send that timed out is never re-sent blindly, since it may already have been delivered |
 | Forged webhooks | HMAC-SHA256 on the raw body, timing-safe compare, 1 MB limit |
 | Duplicate webhook deliveries | Deduplicated in the inbox |
 | Compliance and debugging | JSONL audit trail without message bodies |
