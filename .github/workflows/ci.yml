@@ -1,0 +1,34 @@
+name: CI
+on:
+  push:
+    branches: [main]
+  pull_request:
+permissions:
+  contents: read
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        node: [20, 22, 24]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: ${{ matrix.node }}
+          cache: npm
+      - run: npm ci
+      - run: npm run typecheck
+      - run: npm run test:coverage
+      - run: npm run build
+  docker:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: docker build -t whatsapp-cloud-mcp .
+      - name: Smoke test
+        run: |
+          docker run -d --name mcp -p 3000:3000 -e WHATSAPP_ACCESS_TOKEN=x -e WHATSAPP_PHONE_NUMBER_ID=1 -e WHATSAPP_DRY_RUN=1 -e MCP_HTTP_AUTH_TOKEN=t whatsapp-cloud-mcp
+          for i in $(seq 1 20); do curl -fs localhost:3000/healthz && break; sleep 1; done
+          curl -fs -X POST localhost:3000/mcp -H 'authorization: Bearer t' -H 'content-type: application/json' -H 'accept: application/json, text/event-stream' \
+            -d '{"jsonrpc":"2.0","id":1,"method":"tools/list"}' | grep -q send_template

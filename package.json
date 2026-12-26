@@ -1,0 +1,60 @@
+{
+  "name": "whatsapp-cloud-mcp",
+  "version": "0.2.0",
+  "description": "MCP server for the official WhatsApp Business Cloud API: let Claude, Cursor and other AI agents send and read WhatsApp messages, templates and media.",
+  "main": "dist/index.js",
+  "scripts": {
+    "build": "tsc && chmod +x dist/index.js",
+    "dev": "tsc --watch",
+    "test": "vitest run",
+    "typecheck": "tsc --noEmit",
+    "prepublishOnly": "npm run build && npm test",
+    "prepare": "tsc && chmod +x dist/index.js",
+    "test:coverage": "vitest run --coverage"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "whatsapp",
+    "whatsapp-cloud-api",
+    "whatsapp-business",
+    "claude",
+    "ai-agent",
+    "meta"
+  ],
+  "author": "Kallebe Gallo",
+  "license": "MIT",
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.3",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsx": "^4.23.16",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  },
+  "type": "module",
+  "bin": {
+    "whatsapp-cloud-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "LICENSE",
+    "CHANGELOG.md"
+  ],
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp.git"
+  },
+  "homepage": "https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp#readme",
+  "bugs": {
+    "url": "https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp/issues"
+  },
+  "engines": {
+    "node": ">=20"
+  },
+  "mcpName": "io.github.kallebesiqueira-dev/whatsapp-cloud-mcp"
+}
