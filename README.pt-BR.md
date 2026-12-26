@@ -1,12 +1,20 @@
-# whatsapp-cloud-mcp
+<div align="center">
+
+<img src="docs/assets/anim/header.svg" alt="whatsapp-cloud-mcp" width="900">
+
+<img src="docs/assets/anim/typing-pt.svg" alt="" width="760">
+
+<sub>🇺🇸 <a href="README.md">English</a> · 🇧🇷 <a href="README.pt-BR.md">Português</a> · 🇮🇹 <a href="README.it.md">Italiano</a></sub>
 
 **Dê ao Claude, ao Cursor e a qualquer agente de IA compatível com MCP um número de WhatsApp de verdade.**
+
+</div>
 
 Servidor [MCP](https://modelcontextprotocol.io) para a **API oficial do WhatsApp Business (Cloud API, da Meta)**. Seu agente envia mensagens, modelos (templates), mídia, botões e listas, lê as mensagens recebidas e gerencia os modelos. Nada de automação não oficial do WhatsApp Web, então seu número não corre risco de banimento.
 
 <p align="center"><img src="docs/assets/demo.gif" alt="Demonstração: o agente envia um lembrete pelo WhatsApp, lê a resposta e oferece novos horários" width="900"></p>
 
-<p align="center"><sub>▶️ <a href="docs/assets/demo.mp4">Ver o vídeo em HD (MP4)</a> · 🇺🇸 <a href="README.md">Read in English</a></sub></p>
+<p align="center"><sub>▶️ <a href="docs/assets/demo.mp4">Ver o vídeo em HD (MP4)</a></sub></p>
 
 ```
 Você: "Manda pra Ana o modelo de lembrete do horário de amanhã às 14h"
@@ -14,7 +22,7 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 ✅ Enviado (wamid.HBgM...)
 ```
 
-## Diferenciais
+## <img src="docs/assets/anim/why.svg" width="30" align="top"> Diferenciais
 
 - **Só API oficial.** Usa a Cloud API da Meta, não sessão por QR code.
 - **Feito para agentes.** As descrições ensinam ao modelo a regra das 24 horas, os erros voltam com dicas claras (por exemplo, *"131047: use um modelo"*) e a caixa de entrada diz se ainda dá para responder livremente.
@@ -35,7 +43,7 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
   - modo remoto por HTTP com token e imagem Docker.
 - **Zero infraestrutura.** Roda com `npx`.
 
-## Como começar
+## <img src="docs/assets/anim/rocket.svg" width="30" align="top"> Como começar
 
 1. Em [Meta for Developers](https://developers.facebook.com/apps), crie um app do tipo **Business** e adicione o produto **WhatsApp**. Em **WhatsApp > Configuração da API** você encontra o *ID do número*, o *ID da conta do WhatsApp Business* e o *token de acesso*. Para produção, gere um token permanente com um Usuário do Sistema.
 2. Configure no seu cliente MCP:
@@ -61,7 +69,7 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 
 A lista completa de ferramentas, variáveis e diagramas (sequência, arquitetura e janela de 24h) está no [README em inglês](README.md#tools).
 
-## Como funciona
+## <img src="docs/assets/anim/how.svg" width="30" align="top"> Como funciona
 
 <p align="center"><img src="docs/assets/architecture.gif" alt="Arquitetura animada: o pedido passa pelo agente, pelas travas de segurança, pela Meta até o cliente e volta pelo webhook assinado; um STOP bloqueia o número" width="960"><br><sub>▶️ <a href="docs/assets/architecture.mp4">Ver a animação em HD (MP4)</a></sub></p>
 
@@ -84,14 +92,17 @@ sequenceDiagram
     M-->>A: resposta + janela de 24h aberta
 ```
 
-## A regra das 24 horas
+## <img src="docs/assets/anim/clock.svg" width="30" align="top"> A regra das 24 horas
 
 A empresa só pode mandar mensagens **livres** (texto, mídia, botões, listas) até **24 horas depois da última mensagem do cliente**. Fora dessa janela, ou para iniciar uma conversa, é obrigatório usar um **modelo aprovado**.
 
-## Use com responsabilidade
+## <img src="docs/assets/anim/scale.svg" width="30" align="top"> Use com responsabilidade
 
 Só mande mensagens para quem aceitou receber. O WhatsApp acompanha a qualidade do número, e denúncias de spam levam a limitação ou bloqueio.
 
-## Licença
+## <img src="docs/assets/anim/star.svg" width="30" align="top"> Licença
 
 MIT © [Kallebe Gallo](https://github.com/kallebesiqueira-dev)
+
+<p align="center"><img src="docs/assets/anim/divider.svg" width="900" alt=""></p>
+<p align="center"><img src="docs/assets/anim/footer.svg" width="900" alt=""></p>
