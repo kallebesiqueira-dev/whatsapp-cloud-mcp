@@ -25,7 +25,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 
 <p align="center"><img src="docs/assets/anim/divider.svg" width="900" alt=""></p>
 
-## <img src="docs/assets/mascot/book.gif" width="50" height="48" align="absmiddle" alt=""> Contents
+## <img src="docs/assets/characters/contents.svg" height="64" align="absmiddle" alt=""> Contents
 
 - [Why this one](#-why-this-one)
 - [How it works](#-how-it-works)
@@ -43,7 +43,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 - [Roadmap](#-roadmap)
 - [Contributing](#-contributing)
 
-## <img src="docs/assets/mascot/bulb.gif" width="50" height="48" align="absmiddle" alt=""> Why this one
+## <img src="docs/assets/characters/why.svg" height="64" align="absmiddle" alt=""> Why this one
 
 | | whatsapp-cloud-mcp | WhatsApp Web bots |
 |---|---|---|
@@ -72,7 +72,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 - **Two-way.** An optional inbox receives messages and statuses, so the agent knows who replied and whether it may still answer freely.
 - **Small and tested.** Strict TypeScript with two runtime dependencies (`@modelcontextprotocol/sdk`, `zod`). 31 tests with coverage thresholds, CI on Node 20/22/24, CodeQL and a Docker smoke test.
 
-## <img src="docs/assets/mascot/gear.gif" width="50" height="48" align="absmiddle" alt=""> How it works
+## <img src="docs/assets/characters/how.svg" height="64" align="absmiddle" alt=""> How it works
 
 <p align="center">
   <img src="docs/assets/architecture.gif" alt="Animated architecture: a request flows from you to the AI agent, through the guardrail pipeline (opt-out, allowlist, rate limit, template validation, idempotency, retry) to Meta and the customer, then back through the signed webhook; a STOP reply opts the number out and blocks further sends" width="960">
@@ -112,7 +112,7 @@ sequenceDiagram
 
 </details>
 
-## <img src="docs/assets/mascot/wrench.gif" width="50" height="48" align="absmiddle" alt=""> Tools
+## <img src="docs/assets/characters/tools.svg" height="64" align="absmiddle" alt=""> Tools
 
 | Tool | What it does | Window |
 |---|---|---|
@@ -134,7 +134,7 @@ sequenceDiagram
 | `list_opt_outs` / `add_opt_out` | Contacts who asked to stop; sends to them are blocked | n/a |
 | `server_status` | Active guardrails, dry-run, inbox and opt-out counts | n/a |
 
-## <img src="docs/assets/mascot/rocket.gif" width="50" height="48" align="absmiddle" alt=""> Quick start
+## <img src="docs/assets/characters/rocket.svg" height="64" align="absmiddle" alt=""> Quick start
 
 ### 1. Get Cloud API credentials (5 minutes)
 
@@ -208,7 +208,7 @@ Use the same JSON as Claude Desktop.
 
 > *"Check my WhatsApp number's quality rating and list my approved templates."*
 
-## <img src="docs/assets/mascot/inbox.gif" width="50" height="48" align="absmiddle" alt=""> Receiving messages (webhook)
+## <img src="docs/assets/characters/inbox.svg" height="64" align="absmiddle" alt=""> Receiving messages (webhook)
 
 The inbox is optional. Turn it on to let the agent read replies and delivery statuses.
 
@@ -242,7 +242,7 @@ flowchart LR
     I --> T3[get_message_status]
 ```
 
-## <img src="docs/assets/mascot/cloud.gif" width="50" height="48" align="absmiddle" alt=""> Remote mode & Docker
+## <img src="docs/assets/characters/remote.svg" height="64" align="absmiddle" alt=""> Remote mode & Docker
 
 Run it once on a server and share it with every agent and teammate through **Streamable HTTP**. In this mode the webhook is served on the same port.
 
@@ -266,7 +266,7 @@ Client config for remote servers:
 { "mcpServers": { "whatsapp": { "type": "http", "url": "https://mcp.example.com/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
 ```
 
-## <img src="docs/assets/mascot/shield.gif" width="50" height="48" align="absmiddle" alt=""> Production-grade by design
+## <img src="docs/assets/characters/shield.svg" height="64" align="absmiddle" alt=""> Production-grade by design
 
 Every send goes through the same pipeline, so the rules hold no matter which tool the agent picks:
 
@@ -306,7 +306,7 @@ flowchart TD
 | Remote access | Bearer token with timing-safe compare; binds to `127.0.0.1` by default |
 | Supply chain | Two runtime deps, Dependabot, CodeQL, npm provenance on release |
 
-## <img src="docs/assets/mascot/bolt.gif" width="50" height="48" align="absmiddle" alt=""> Resources & prompts
+## <img src="docs/assets/characters/bolt.svg" height="64" align="absmiddle" alt=""> Resources & prompts
 
 | Type | Name | What it gives the agent |
 |---|---|---|
@@ -317,7 +317,7 @@ flowchart TD
 | Prompt | `appointment_reminder` | Sends a reminder template and handles rescheduling with a list menu |
 | Prompt | `inbox_digest` | Summarizes today's conversations and who needs a reply first, without sending |
 
-## <img src="docs/assets/mascot/gear.gif" width="50" height="48" align="absmiddle" alt=""> Configuration
+## <img src="docs/assets/characters/config.svg" height="64" align="absmiddle" alt=""> Configuration
 
 | Variable | Required | Default | Description |
 |---|---|---|---|
@@ -343,7 +343,7 @@ flowchart TD
 | `MCP_HTTP_AUTH_TOKEN` | with http | | Bearer token clients must send |
 | `MCP_HTTP_PATH` | | `/mcp` | MCP endpoint path |
 
-## <img src="docs/assets/mascot/clock.gif" width="50" height="48" align="absmiddle" alt=""> The 24-hour rule
+## <img src="docs/assets/characters/clock.svg" height="64" align="absmiddle" alt=""> The 24-hour rule
 
 WhatsApp only allows **free-form** messages within **24 hours of the customer's last message**. Outside that window, or to start a conversation, the business must use an **approved template**. The server encodes this for the agent:
 
@@ -365,7 +365,7 @@ stateDiagram-v2
     end note
 ```
 
-## <img src="docs/assets/mascot/crane.gif" width="50" height="48" align="absmiddle" alt=""> Architecture
+## <img src="docs/assets/characters/arch.svg" height="64" align="absmiddle" alt=""> Architecture
 
 ```mermaid
 classDiagram
@@ -448,7 +448,7 @@ src/
 └── phone.ts     # E.164 normalization
 ```
 
-## <img src="docs/assets/mascot/chat.gif" width="50" height="48" align="absmiddle" alt=""> Example prompts
+## <img src="docs/assets/characters/chat.svg" height="64" align="absmiddle" alt=""> Example prompts
 
 - *"Send the `appointment_reminder` template to +55 75 9xxxx-xxxx with Ana and tomorrow 2pm."*
 - *"Who wrote to us today? Summarize each conversation."*
@@ -457,7 +457,7 @@ src/
 - *"Send our price list PDF from https://example.com/prices.pdf to the last 3 people who asked about prices."*
 - *"Is my number's quality rating still green? What's my messaging tier?"*
 
-## <img src="docs/assets/mascot/question.gif" width="50" height="48" align="absmiddle" alt=""> FAQ
+## <img src="docs/assets/characters/faq.svg" height="64" align="absmiddle" alt=""> FAQ
 
 <details>
 <summary><b>Do I need a server?</b></summary>
@@ -489,7 +489,7 @@ More than 24 hours have passed since the customer's last message. Send an approv
 Only in your MCP client's config or environment. The server never logs them, and all logs go to stderr so they can't leak into the MCP stream.
 </details>
 
-## <img src="docs/assets/mascot/map.gif" width="50" height="48" align="absmiddle" alt=""> Roadmap
+## <img src="docs/assets/characters/map.svg" height="64" align="absmiddle" alt=""> Roadmap
 
 - [x] Streamable HTTP transport, Docker image and health check
 - [x] Opt-out handling, idempotency, template validation, audit log
@@ -500,11 +500,11 @@ Only in your MCP client's config or environment. The server never logs them, and
 - [ ] SQLite inbox and multi-number support
 - [ ] OpenTelemetry traces and metrics
 
-## <img src="docs/assets/mascot/scale.gif" width="50" height="48" align="absmiddle" alt=""> Use responsibly
+## <img src="docs/assets/characters/responsibly.svg" height="64" align="absmiddle" alt=""> Use responsibly
 
 Only message people who opted in. WhatsApp monitors your number's quality, and spam reports lead to limits or bans. Keep the allowlist on while testing, and keep a human in the loop for anything sent at scale.
 
-## <img src="docs/assets/mascot/heart.gif" width="50" height="48" align="absmiddle" alt=""> Contributing
+## <img src="docs/assets/characters/contributing.svg" height="64" align="absmiddle" alt=""> Contributing
 
 PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). For security issues, see [SECURITY.md](SECURITY.md).
 
@@ -519,7 +519,7 @@ WHATSAPP_ACCESS_TOKEN=x WHATSAPP_PHONE_NUMBER_ID=1 WHATSAPP_DRY_RUN=1 \
 
 If this saves you time, a ⭐ helps others find it.
 
-## <img src="docs/assets/mascot/star.gif" width="50" height="48" align="absmiddle" alt=""> License
+## <img src="docs/assets/characters/license.svg" height="64" align="absmiddle" alt=""> License
 
 [MIT](LICENSE) © [Kallebe Gallo](https://github.com/kallebesiqueira-dev)
 

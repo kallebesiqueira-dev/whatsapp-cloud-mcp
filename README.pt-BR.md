@@ -22,7 +22,7 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 ✅ Enviado (wamid.HBgM...)
 ```
 
-## <img src="docs/assets/mascot/bulb.gif" width="50" height="48" align="absmiddle" alt=""> Diferenciais
+## <img src="docs/assets/characters/why.svg" height="64" align="absmiddle" alt=""> Diferenciais
 
 - **Só API oficial.** Usa a Cloud API da Meta, não sessão por QR code.
 - **Feito para agentes.** As descrições ensinam ao modelo a regra das 24 horas, os erros voltam com dicas claras (por exemplo, *"131047: use um modelo"*) e a caixa de entrada diz se ainda dá para responder livremente.
@@ -43,7 +43,7 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
   - modo remoto por HTTP com token e imagem Docker.
 - **Zero infraestrutura.** Roda com `npx`.
 
-## <img src="docs/assets/mascot/rocket.gif" width="50" height="48" align="absmiddle" alt=""> Como começar
+## <img src="docs/assets/characters/rocket.svg" height="64" align="absmiddle" alt=""> Como começar
 
 1. Em [Meta for Developers](https://developers.facebook.com/apps), crie um app do tipo **Business** e adicione o produto **WhatsApp**. Em **WhatsApp > Configuração da API** você encontra o *ID do número*, o *ID da conta do WhatsApp Business* e o *token de acesso*. Para produção, gere um token permanente com um Usuário do Sistema.
 2. Configure no seu cliente MCP:
@@ -69,7 +69,7 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 
 A lista completa de ferramentas, variáveis e diagramas (sequência, arquitetura e janela de 24h) está no [README em inglês](README.md#-tools).
 
-## <img src="docs/assets/mascot/gear.gif" width="50" height="48" align="absmiddle" alt=""> Como funciona
+## <img src="docs/assets/characters/how.svg" height="64" align="absmiddle" alt=""> Como funciona
 
 <p align="center"><img src="docs/assets/architecture.gif" alt="Arquitetura animada: o pedido passa pelo agente, pelas travas de segurança, pela Meta até o cliente e volta pelo webhook assinado; um STOP bloqueia o número" width="960"><br><sub>▶️ <a href="docs/assets/architecture.mp4">Ver a animação em HD (MP4)</a></sub></p>
 
@@ -92,15 +92,15 @@ sequenceDiagram
     M-->>A: resposta + janela de 24h aberta
 ```
 
-## <img src="docs/assets/mascot/clock.gif" width="50" height="48" align="absmiddle" alt=""> A regra das 24 horas
+## <img src="docs/assets/characters/clock.svg" height="64" align="absmiddle" alt=""> A regra das 24 horas
 
 A empresa só pode mandar mensagens **livres** (texto, mídia, botões, listas) até **24 horas depois da última mensagem do cliente**. Fora dessa janela, ou para iniciar uma conversa, é obrigatório usar um **modelo aprovado**.
 
-## <img src="docs/assets/mascot/scale.gif" width="50" height="48" align="absmiddle" alt=""> Use com responsabilidade
+## <img src="docs/assets/characters/responsibly.svg" height="64" align="absmiddle" alt=""> Use com responsabilidade
 
 Só mande mensagens para quem aceitou receber. O WhatsApp acompanha a qualidade do número, e denúncias de spam levam a limitação ou bloqueio.
 
-## <img src="docs/assets/mascot/star.gif" width="50" height="48" align="absmiddle" alt=""> Licença
+## <img src="docs/assets/characters/license.svg" height="64" align="absmiddle" alt=""> Licença
 
 MIT © [Kallebe Gallo](https://github.com/kallebesiqueira-dev)
 
