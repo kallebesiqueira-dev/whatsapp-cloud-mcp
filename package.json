@@ -10,7 +10,10 @@
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build && npm test",
     "prepare": "tsc && chmod +x dist/index.js",
-    "test:coverage": "vitest run --coverage"
+    "test:coverage": "vitest run --coverage",
+    "docs:tools": "tsx scripts/gen-tool-docs.ts",
+    "docs:dev": "npm run docs:tools && npm --prefix site run dev",
+    "docs:build": "npm run docs:tools && npm --prefix site run build"
   },
   "keywords": [
     "mcp",
@@ -49,7 +52,7 @@
     "type": "git",
     "url": "git+https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp.git"
   },
-  "homepage": "https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp#readme",
+  "homepage": "https://kallebesiqueira-dev.github.io/whatsapp-cloud-mcp/",
   "bugs": {
     "url": "https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp/issues"
   },

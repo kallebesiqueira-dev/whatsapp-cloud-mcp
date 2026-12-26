@@ -3,3 +3,6 @@ dist/
 .env
 *.jsonl
 coverage/
+site/node_modules/
+site/.vitepress/dist/
+site/.vitepress/cache/

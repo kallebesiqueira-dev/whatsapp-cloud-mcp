@@ -14,7 +14,7 @@ Server [MCP](https://modelcontextprotocol.io) per l'**API ufficiale di WhatsApp 
 
 <p align="center"><img src="docs/assets/demo.gif" alt="Demo: l'agente invia un promemoria su WhatsApp, legge la risposta e propone nuovi orari" width="900"></p>
 
-<p align="center"><sub>▶️ <a href="docs/assets/demo.mp4">Guarda il video in HD (MP4)</a></sub></p>
+<p align="center"><sub>▶️ <a href="docs/assets/demo.mp4">Guarda il video in HD (MP4)</a> · 📖 <a href="https://kallebesiqueira-dev.github.io/whatsapp-cloud-mcp/it/">Documentazione</a></sub></p>
 
 ```
 Tu: "Manda ad Anna il promemoria per l'appuntamento di domani alle 14"

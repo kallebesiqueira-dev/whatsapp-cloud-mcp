@@ -21,4 +21,4 @@ npm test
 
 ## Ideas
 
-Check the [roadmap](README.md#roadmap) and the issues labelled `good first issue`.
+Check the [roadmap](https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp#-roadmap) and the issues labelled `good first issue`.
