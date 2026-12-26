@@ -296,7 +296,7 @@ flowchart TD
 | Concern | How it's handled |
 |---|---|
 | Agent loops and spam | Allowlist, per-minute cap, idempotency window |
-| Consent | STOP keywords in EN/PT/ES/IT/DE/FR blocked automatically, plus `add_opt_out` |
+| Consent | STOP keywords in EN/PT/ES/IT/DE/FR blocked automatically (typed text only; "Cancelar" stays a normal reply), plus `add_opt_out` |
 | Bad template calls | Validated against a 5-minute template cache before sending |
 | Flaky network or throttling | Up to 3 attempts, exponential backoff with jitter, `Retry-After` |
 | Forged webhooks | HMAC-SHA256 on the raw body, timing-safe compare, 1 MB limit |
@@ -337,6 +337,7 @@ flowchart TD
 | `WHATSAPP_OPTOUT_FILE` | | | Persist the opt-out (STOP) list as JSON lines |
 | `WHATSAPP_AUDIT_FILE` | | | Append-only audit log of every send/block |
 | `WHATSAPP_DEDUPE_SECONDS` | | `60` | Identical sends in this window are sent once (`0` = off) |
+| `WHATSAPP_OPTOUT_KEYWORDS` | | | Extra opt-out words, comma-separated, matched against the whole message (e.g. `chega,pode parar`) |
 | `WHATSAPP_VALIDATE_TEMPLATES` | | `true` | Check template name, language, status and parameter count before sending |
 | `MCP_TRANSPORT` | | `stdio` | `stdio` or `http` (Streamable HTTP) |
 | `MCP_HTTP_PORT` / `MCP_HTTP_HOST` | | `3000` / `127.0.0.1` | HTTP listener |

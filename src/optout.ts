@@ -1,17 +1,23 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 
+import { phoneKey } from "./phone.js";
+
 /**
  * Keywords that mean "stop messaging me", in the languages this server is most
  * used with (EN, PT, ES, IT, DE, FR). Matched against the whole message, trimmed
  * and case/accent-insensitive, so "Parar!" counts but "não pare de mandar" doesn't.
+ *
+ * Words like "cancel", "cancelar" or "annulla" are deliberately left out: a customer
+ * who answers an appointment reminder with "Cancelar" wants to cancel the booking,
+ * not to stop hearing from the business. Add your own with WHATSAPP_OPTOUT_KEYWORDS.
  */
-const KEYWORDS = [
-  "stop", "unsubscribe", "cancel", "opt out", "optout", "end", "quit",
-  "parar", "pare", "sair", "cancelar", "descadastrar", "remover", "nao quero",
-  "baja", "darme de baja", "detener",
-  "basta", "annulla", "cancellami", "disiscrivimi",
+export const DEFAULT_KEYWORDS = [
+  "stop", "unsubscribe", "opt out", "optout", "stop all", "stop messages",
+  "parar", "sair", "descadastrar", "nao quero receber", "nao quero mais receber", "parar mensagens",
+  "baja", "darme de baja", "no quiero recibir",
+  "basta", "disiscrivimi", "non voglio ricevere",
   "abmelden", "stopp",
-  "arret", "arreter", "desabonner",
+  "arret", "arreter", "desabonner", "se desabonner",
 ];
 
 const normalize = (text: string) =>
@@ -23,10 +29,15 @@ const normalize = (text: string) =>
     .replace(/\s+/g, " ")
     .trim();
 
-const KEYWORD_SET = new Set(KEYWORDS.map(normalize));
+export function createOptOutMatcher(extra: string[] = []): (text: string) => boolean {
+  const set = new Set([...DEFAULT_KEYWORDS, ...extra].map(normalize).filter(Boolean));
+  return (text) => set.has(normalize(text));
+}
+
+const defaultMatcher = createOptOutMatcher();
 
 export function isOptOutMessage(text: string): boolean {
-  return KEYWORD_SET.has(normalize(text));
+  return defaultMatcher(text);
 }
 
 export interface OptOutEntry {
@@ -55,11 +66,11 @@ export class SuppressionList {
   }
 
   has(contact: string): boolean {
-    return this.entries.has(contact.replace(/\D/g, ""));
+    return this.entries.has(phoneKey(contact));
   }
 
   add(contact: string, reason: string, at = Date.now()): OptOutEntry {
-    const digits = contact.replace(/\D/g, "");
+    const digits = phoneKey(contact);
     const existing = this.entries.get(digits);
     if (existing) return existing;
     const entry = { contact: digits, at, reason };
@@ -71,4 +82,32 @@ export class SuppressionList {
   list(): OptOutEntry[] {
     return [...this.entries.values()].sort((a, b) => b.at - a.at);
   }
+}
+
+interface OptOutEvent {
+  type: string;
+  from?: string;
+  kind?: string;
+  text?: string;
+  timestamp?: number;
+}
+
+/**
+ * Turns incoming webhook events into opt-outs. Only typed text counts: tapping a
+ * button or list row titled "Stop" that the agent offered is a menu choice, not a
+ * request to be left alone.
+ */
+export function createOptOutHandler(
+  suppression: SuppressionList,
+  isOptOut: (text: string) => boolean,
+  onOptOut: (contact: string) => void = () => {},
+): (events: OptOutEvent[]) => void {
+  return (events) => {
+    for (const e of events) {
+      if (e.type !== "message" || e.kind !== "text" || !e.from || !e.text || !isOptOut(e.text)) continue;
+      if (suppression.has(e.from)) continue;
+      suppression.add(e.from, `replied "${e.text.slice(0, 40)}"`, e.timestamp);
+      onOptOut(phoneKey(e.from));
+    }
+  };
 }

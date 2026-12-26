@@ -7,7 +7,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { beforeEach, describe, expect, it } from "vitest";
 import { loadConfig } from "../src/config.js";
 import { Inbox } from "../src/inbox.js";
-import { isOptOutMessage, SuppressionList } from "../src/optout.js";
+import { createOptOutHandler, isOptOutMessage, SuppressionList } from "../src/optout.js";
 import { registerPrompts, registerResources } from "../src/resources.js";
 import { registerTools } from "../src/tools.js";
 import { createWebhookHandler } from "../src/webhook.js";
@@ -22,7 +22,7 @@ function graphFake(url: string) {
   }
   if (url.endsWith("/messages")) return json({ messages: [{ id: "wamid.OK" }] });
   if (url.includes("/123?fields")) return json({ display_phone_number: "+55 75 0000", quality_rating: "GREEN" });
-  if (url.includes("/media1")) return json({ url: "https://lookaside/x", mime_type: "image/jpeg" });
+  if (url.includes("/1234567890")) return json({ url: "https://lookaside/x", mime_type: "image/jpeg" });
   return json({ error: { code: 100, message: "bad" } }, 400);
 }
 
@@ -76,7 +76,7 @@ describe("MCP surface", () => {
       ["send_reaction", { to: "5575999990000", message_id: "m", emoji: "👍" }],
       ["mark_as_read", { message_id: "m", typing_indicator: true }],
       ["get_phone_info", {}],
-      ["get_media", { media_id: "media1" }],
+      ["get_media", { media_id: "1234567890" }],
       ["server_status", {}],
     ] as const) {
       const res = await ctx.client.callTool({ name, arguments: args });
@@ -114,9 +114,7 @@ describe("webhook handler end-to-end", () => {
     const config = loadConfig(env);
     const inbox = new Inbox();
     const suppression = new SuppressionList();
-    const handler = createWebhookHandler(config, inbox, (events) => {
-      for (const e of events) if (e.type === "message" && isOptOutMessage(e.text)) suppression.add(e.from, "stop");
-    });
+    const handler = createWebhookHandler(config, inbox, createOptOutHandler(suppression, isOptOutMessage));
     const server = createServer(handler).listen(0);
     const { port } = server.address() as AddressInfo;
     const base = `http://127.0.0.1:${port}/webhook`;

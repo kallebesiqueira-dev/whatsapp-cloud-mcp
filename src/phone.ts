@@ -9,3 +9,8 @@ export function toE164Digits(input: string): string {
   }
   return digits;
 }
+
+/** Lenient form used for lookups (allowlist, opt-outs, inbox): digits only, without a leading 00. */
+export function phoneKey(input: string): string {
+  return input.replace(/\D/g, "").replace(/^00/, "");
+}

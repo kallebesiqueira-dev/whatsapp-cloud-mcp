@@ -58,8 +58,8 @@ describe("idempotency", () => {
 
 describe("opt-out", () => {
   it("detects stop keywords in several languages, as whole messages only", () => {
-    for (const t of ["STOP", "Parar!", "sair", "Não quero", "BASTA", "darme de baja", "Arrêter"]) expect(isOptOutMessage(t)).toBe(true);
-    for (const t of ["não pare de mandar", "stop by tomorrow?", "quero sair às 14h"]) expect(isOptOutMessage(t)).toBe(false);
+    for (const t of ["STOP", "Parar!", "sair", "Não quero receber", "BASTA", "darme de baja", "Arrêter"]) expect(isOptOutMessage(t)).toBe(true);
+    for (const t of ["não pare de mandar", "stop by tomorrow?", "quero sair às 14h", "Não quero"]) expect(isOptOutMessage(t)).toBe(false);
   });
 
   it("blocks sends to opted-out contacts and persists the list", async () => {

@@ -1,4 +1,5 @@
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
+import { phoneKey } from "./phone.js";
 
 export type InboxEvent =
   | {
@@ -52,7 +53,10 @@ export class Inbox {
     if (this.seen.has(key)) return; // Meta retries deliveries; keep each event once.
     this.seen.add(key);
     this.events.push(event);
-    if (this.events.length > MAX_EVENTS) this.events.splice(0, this.events.length - MAX_EVENTS);
+    if (this.events.length > MAX_EVENTS) {
+      // Forget the dedupe keys of dropped events too, or the set grows forever.
+      for (const old of this.events.splice(0, this.events.length - MAX_EVENTS)) this.seen.delete(this.key(old));
+    }
     if (persist && this.file) appendFileSync(this.file, `${JSON.stringify(event)}\n`);
   }
 
@@ -61,7 +65,7 @@ export class Inbox {
   }
 
   messages(opts: { from?: string; since?: number; limit?: number } = {}): InboxMessage[] {
-    const from = opts.from?.replace(/\D/g, "");
+    const from = opts.from ? phoneKey(opts.from) : undefined;
     const list = this.events.filter(
       (e): e is InboxMessage =>
         e.type === "message" && (!from || e.from === from) && (!opts.since || e.timestamp >= opts.since),
@@ -89,7 +93,7 @@ export class Inbox {
 
   /** Free-form messages are only allowed within 24h of the user's last message. */
   windowOpen(contact: string, now = Date.now()): { open: boolean; expiresAt: number | null } {
-    const digits = contact.replace(/\D/g, "");
+    const digits = phoneKey(contact);
     const last = [...this.events].reverse().find((e) => e.type === "message" && e.from === digits);
     if (!last) return { open: false, expiresAt: null };
     const expiresAt = last.timestamp + 24 * 60 * 60 * 1000;
