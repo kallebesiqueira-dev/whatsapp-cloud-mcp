@@ -1,5 +1,12 @@
 # Changelog
 
+## Unreleased
+
+- **npm package name:** the package is published as `@kallebegallo/whatsapp-cloud-mcp`. The unscoped name `whatsapp-cloud-mcp` on npm belongs to another project, so `server.json` no longer points the MCP Registry at it. The command stays `whatsapp-cloud-mcp`, and `npx -y github:kallebesiqueira-dev/whatsapp-cloud-mcp` keeps working.
+- **Release checks:** the release workflow stops before publishing when the tag, `package.json` and `server.json` disagree on the version.
+- Build and `prepare` work on Windows (`chmod` only runs outside win32).
+- Removed six unused icons from `docs/assets/anim`.
+
 ## 0.3.0 · 2026-12-26
 
 - **Caller idempotency keys:** every send tool accepts an optional `idempotency_key`. A keyed message is sent at most once for `WHATSAPP_IDEMPOTENCY_HOURS` (24 h), across retries, parallel calls and restarts (`WHATSAPP_IDEMPOTENCY_FILE`). Reusing a key for a different message is refused; a definite failure frees the key.

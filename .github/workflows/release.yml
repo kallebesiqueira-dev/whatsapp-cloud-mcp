@@ -15,6 +15,15 @@ jobs:
         with:
           node-version: 22
           registry-url: https://registry.npmjs.org
+      - name: Tag, package.json and server.json agree on the version
+        run: |
+          tag="${GITHUB_REF_NAME#v}"
+          pkg=$(node -p "require('./package.json').version")
+          srv=$(node -p "require('./server.json').version")
+          srvpkg=$(node -p "require('./server.json').packages[0].version")
+          if [ "$tag" != "$pkg" ] || [ "$tag" != "$srv" ] || [ "$tag" != "$srvpkg" ]; then
+            echo "::error::tag $tag, package.json $pkg, server.json $srv / $srvpkg"; exit 1
+          fi
       - run: npm ci
       - run: npm test
       - run: npm publish --provenance --access public
