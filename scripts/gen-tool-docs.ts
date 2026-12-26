@@ -23,6 +23,8 @@ const groups: [string, string, string[]][] = [
 
 /** VitePress renders markdown as Vue templates: escape mustaches outside code. */
 const esc = (text: string) => text.replace(/\{\{/g, "&#123;&#123;").replace(/\}\}/g, "&#125;&#125;");
+/** Markdown table cell: escape backslashes first, then pipes. */
+const cell = (text: string) => esc(text).replace(/\\/g, "\\\\").replace(/\|/g, "\\|");
 
 function typeOf(p: Prop): string {
   if (p.enum) return p.enum.map((v) => `\`"${v}"\``).join(" \\| ");
@@ -46,7 +48,7 @@ function rows(props: Record<string, Prop>, required: string[], prefix = ""): str
   const lines: string[] = [];
   for (const [name, p] of Object.entries(props)) {
     const desc = [p.description ?? "", limits(p)].filter(Boolean).join(". ");
-    lines.push(`| \`${prefix}${name}\` | ${typeOf(p)} | ${required.includes(name) ? "yes" : ""} | ${esc(desc).replace(/\|/g, "\\|")} |`);
+    lines.push(`| \`${prefix}${name}\` | ${typeOf(p)} | ${required.includes(name) ? "yes" : ""} | ${cell(desc)} |`);
     const child = p.items?.properties ? p.items : p.properties ? p : null;
     if (child?.properties) lines.push(...rows(child.properties, child.required ?? [], `${prefix}${name}${p.items ? "[]" : ""}.`));
   }
