@@ -36,6 +36,26 @@ function run<A>(fn: (args: A) => Promise<unknown> | unknown) {
 }
 
 const to = z.string().describe("Recipient phone number in international format, e.g. +5575999990000");
+
+/** Delivery controls shared by every send tool. */
+const delivery = {
+  idempotency_key: z
+    .string()
+    .min(8)
+    .max(128)
+    .optional()
+    .describe(
+      "Optional key you choose for this message (e.g. an order or task id). The same key is sent at most once, even if you retry or the server restarts.",
+    ),
+  confirm_resend: z
+    .boolean()
+    .optional()
+    .describe(
+      "Only after an 'uncertain delivery' error, and only once the person confirmed the message did not arrive: send it again anyway.",
+    ),
+};
+type Delivery = { idempotency_key?: string; confirm_resend?: boolean };
+const dopts = (a: Delivery) => ({ idempotencyKey: a.idempotency_key, confirmResend: a.confirm_resend });
 const send = { destructiveHint: false, idempotentHint: false, openWorldHint: true, readOnlyHint: false } as const;
 const read = { readOnlyHint: true, openWorldHint: true } as const;
 
@@ -67,6 +87,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       description:
         "Send a free-form text message. Only works within 24h of the contact's last message to you (customer service window); otherwise use send_template.",
       inputSchema: {
+        ...delivery,
         to,
         body: z.string().min(1).max(4096).describe("Message text (WhatsApp formatting like *bold* and _italic_ works)"),
         preview_url: z.boolean().optional().describe("Render a preview for the first URL in the text"),
@@ -74,8 +95,8 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run(async (a: { to: string; body: string; preview_url?: boolean; reply_to?: string }) => {
-      const result = await wa.sendText(a.to, a.body, { previewUrl: a.preview_url, replyTo: a.reply_to });
+    run(async (a: { to: string; body: string; preview_url?: boolean; reply_to?: string } & Delivery) => {
+      const result = await wa.sendText(a.to, a.body, { previewUrl: a.preview_url, replyTo: a.reply_to, ...dopts(a) });
       const note = windowNote(a.to);
       return note ? { ...result, note } : result;
     }),
@@ -88,6 +109,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       description:
         "Send a pre-approved message template. This is the only way to start a conversation or message someone outside the 24h window. Use list_templates to find names, languages and parameter counts.",
       inputSchema: {
+        ...delivery,
         to,
         name: z.string().describe("Template name, e.g. hello_world"),
         language: z.string().default("en_US").describe("Template language code, e.g. pt_BR, en_US, it"),
@@ -100,8 +122,9 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run((a: { to: string; name: string; language: string; body_params?: string[]; header_params?: string[]; components?: unknown[] }) =>
+    run((a: { to: string; name: string; language: string; body_params?: string[]; header_params?: string[]; components?: unknown[] } & Delivery) =>
       wa.sendTemplate(a.to, a.name, a.language, {
+        ...dopts(a),
         bodyParams: a.body_params,
         headerParams: a.header_params,
         components: a.components,
@@ -115,6 +138,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       title: "Send image, video, audio, document or sticker",
       description: "Send media by public https link or by a media_id returned from upload_media.",
       inputSchema: {
+        ...delivery,
         to,
         type: z.enum(["image", "video", "audio", "document", "sticker"]),
         link: z.string().url().optional().describe("Public https URL of the file"),
@@ -125,7 +149,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run(async (a: { to: string; type: "image" | "video" | "audio" | "document" | "sticker"; link?: string; media_id?: string; caption?: string; filename?: string; reply_to?: string }) => withWindowNote(a.to, await wa.sendMedia(a.to, a.type, { link: a.link, mediaId: a.media_id }, { caption: a.caption, filename: a.filename, replyTo: a.reply_to }))),
+    run(async (a: { to: string; type: "image" | "video" | "audio" | "document" | "sticker"; link?: string; media_id?: string; caption?: string; filename?: string; reply_to?: string } & Delivery) => withWindowNote(a.to, await wa.sendMedia(a.to, a.type, { link: a.link, mediaId: a.media_id }, { caption: a.caption, filename: a.filename, replyTo: a.reply_to, ...dopts(a) }))),
   );
 
   server.registerTool(
@@ -134,6 +158,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       title: "Send reply buttons",
       description: "Send a message with up to 3 quick-reply buttons (24h window only). Replies arrive with the button title.",
       inputSchema: {
+        ...delivery,
         to,
         body: z.string().min(1).max(1024),
         buttons: z.array(z.object({ id: z.string().optional(), title: z.string().min(1).max(20) })).min(1).max(3),
@@ -142,7 +167,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run(async (a: { to: string; body: string; buttons: { id?: string; title: string }[]; header?: string; footer?: string }) => withWindowNote(a.to, await wa.sendButtons(a.to, a.body, a.buttons, { header: a.header, footer: a.footer }))),
+    run(async (a: { to: string; body: string; buttons: { id?: string; title: string }[]; header?: string; footer?: string } & Delivery) => withWindowNote(a.to, await wa.sendButtons(a.to, a.body, a.buttons, { header: a.header, footer: a.footer, ...dopts(a) }))),
   );
 
   server.registerTool(
@@ -151,6 +176,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       title: "Send list menu",
       description: "Send a menu with up to 10 options grouped in sections (24h window only). Great for booking slots or services.",
       inputSchema: {
+        ...delivery,
         to,
         body: z.string().min(1).max(4096),
         button_text: z.string().min(1).max(20).describe("Label of the button that opens the list, e.g. 'See options'"),
@@ -168,7 +194,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run(async (a: { to: string; body: string; button_text: string; sections: { title?: string; rows: { id?: string; title: string; description?: string }[] }[]; header?: string; footer?: string }) => withWindowNote(a.to, await wa.sendList(a.to, a.body, a.button_text, a.sections, { header: a.header, footer: a.footer }))),
+    run(async (a: { to: string; body: string; button_text: string; sections: { title?: string; rows: { id?: string; title: string; description?: string }[] }[]; header?: string; footer?: string } & Delivery) => withWindowNote(a.to, await wa.sendList(a.to, a.body, a.button_text, a.sections, { header: a.header, footer: a.footer, ...dopts(a) }))),
   );
 
   server.registerTool(
@@ -177,6 +203,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       title: "Send location pin",
       description: "Send a map location (24h window only).",
       inputSchema: {
+        ...delivery,
         to,
         latitude: z.number().min(-90).max(90),
         longitude: z.number().min(-180).max(180),
@@ -185,7 +212,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run(async (a: { to: string; latitude: number; longitude: number; name?: string; address?: string }) => withWindowNote(a.to, await wa.sendLocation(a.to, a.latitude, a.longitude, { name: a.name, address: a.address }))),
+    run(async (a: { to: string; latitude: number; longitude: number; name?: string; address?: string } & Delivery) => withWindowNote(a.to, await wa.sendLocation(a.to, a.latitude, a.longitude, { name: a.name, address: a.address, ...dopts(a) }))),
   );
 
   server.registerTool(
@@ -193,10 +220,10 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
     {
       title: "React to a message",
       description: "Add an emoji reaction to a received message. Use an empty emoji to remove the reaction.",
-      inputSchema: { to, message_id: z.string(), emoji: z.string().max(8) },
+      inputSchema: { to, message_id: z.string(), emoji: z.string().max(8), ...delivery },
       annotations: send,
     },
-    run((a: { to: string; message_id: string; emoji: string }) => wa.sendReaction(a.to, a.message_id, a.emoji)),
+    run((a: { to: string; message_id: string; emoji: string } & Delivery) => wa.sendReaction(a.to, a.message_id, a.emoji, dopts(a))),
   );
 
   server.registerTool(
@@ -376,6 +403,8 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
         allowlist: c.allowedRecipients.length ? `${c.allowedRecipients.length} number(s)` : "off (any number)",
         maxPerMinute: c.maxPerMinute || "off",
         dedupeSeconds: c.dedupeSeconds || "off",
+        idempotencyKeys: c.idempotencyFile ? `persisted, ${c.idempotencyHours}h` : `memory only, ${c.idempotencyHours}h`,
+        uncertainResendBlockMinutes: c.uncertainMinutes || "off",
         templateValidation: c.validateTemplates,
         inbox: webhookEnabled ? "on" : "off",
         optOuts: suppression.list().length,

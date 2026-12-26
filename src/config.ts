@@ -24,6 +24,12 @@ export interface Config {
   suppressionFile: string | null;
   /** Identical sends to the same number within this window are returned once (0 = off). */
   dedupeSeconds: number;
+  /** Where caller idempotency keys and uncertain sends are remembered (JSON lines). null = memory only. */
+  idempotencyFile: string | null;
+  /** How long a caller idempotency key is remembered. */
+  idempotencyHours: number;
+  /** How long an identical send is blocked after a timeout/5xx that may have delivered it. */
+  uncertainMinutes: number;
   /** Extra opt-out keywords on top of the built-in list (whole-message match). */
   optOutKeywords: string[];
   /** Check template name, status and parameter count before sending. */
@@ -88,6 +94,9 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     auditFile: opt(env.WHATSAPP_AUDIT_FILE),
     suppressionFile: opt(env.WHATSAPP_OPTOUT_FILE),
     dedupeSeconds: int(env.WHATSAPP_DEDUPE_SECONDS, 60),
+    idempotencyFile: opt(env.WHATSAPP_IDEMPOTENCY_FILE),
+    idempotencyHours: int(env.WHATSAPP_IDEMPOTENCY_HOURS, 24) || 24,
+    uncertainMinutes: int(env.WHATSAPP_UNCERTAIN_MINUTES, 15),
     optOutKeywords: (env.WHATSAPP_OPTOUT_KEYWORDS ?? "").split(",").map((k) => k.trim()).filter(Boolean),
     validateTemplates: env.WHATSAPP_VALIDATE_TEMPLATES == null ? true : bool(env.WHATSAPP_VALIDATE_TEMPLATES),
     transport,

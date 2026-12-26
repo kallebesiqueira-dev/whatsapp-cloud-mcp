@@ -5,6 +5,7 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js";
 import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/streamableHttp.js";
 import { AuditLog } from "./audit.js";
+import { IdempotencyStore } from "./idempotency.js";
 import { loadConfig, type Config } from "./config.js";
 import { Inbox, type InboxEvent } from "./inbox.js";
 import { createOptOutHandler, createOptOutMatcher, SuppressionList } from "./optout.js";
@@ -13,13 +14,13 @@ import { registerTools, type ToolContext } from "./tools.js";
 import { createWebhookHandler, readBody, startWebhookServer } from "./webhook.js";
 import { createWhatsApp } from "./whatsapp.js";
 
-export const VERSION = "0.2.1";
+export const VERSION = "0.3.0";
 
 // stdout is reserved for the MCP protocol: log to stderr only.
 const log = (msg: string) => process.stderr.write(`[whatsapp-cloud-mcp] ${msg}\n`);
 
 const INSTRUCTIONS =
-  "Tools for the official WhatsApp Business Cloud API. To start a conversation, or when the contact has not written in the last 24 hours, use send_template; free-form tools (send_text, send_media, send_buttons, send_list) only work inside the 24h window. Contacts who replied STOP/PARAR/SAIR are blocked automatically. Always confirm recipients and message content with the user before sending.";
+  "Tools for the official WhatsApp Business Cloud API. To start a conversation, or when the contact has not written in the last 24 hours, use send_template; free-form tools (send_text, send_media, send_buttons, send_list) only work inside the 24h window. Contacts who replied STOP/PARAR/SAIR are blocked automatically. If a send returns 'Delivery uncertain', do not retry: check get_messages or ask the person first. Pass an idempotency_key (e.g. a task or order id) when the same request might be retried. Always confirm recipients and message content with the user before sending.";
 
 function buildServer(ctx: ToolContext): McpServer {
   const server = new McpServer({ name: "whatsapp-cloud-mcp", version: VERSION }, { instructions: INSTRUCTIONS });
@@ -93,7 +94,8 @@ async function main() {
   const inbox = new Inbox(config.inboxFile);
   const suppression = new SuppressionList(config.suppressionFile);
   const audit = new AuditLog(config.auditFile);
-  const wa = createWhatsApp(config, { suppression, audit });
+  const idempotency = new IdempotencyStore(config.idempotencyFile);
+  const wa = createWhatsApp(config, { suppression, audit, idempotency });
 
   const onEvents = createOptOutHandler(suppression, createOptOutMatcher(config.optOutKeywords), (contact) => {
     audit.write({ action: "opt_out", to: contact, outcome: "blocked" });

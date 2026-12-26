@@ -27,13 +27,16 @@ These never reach Meta:
 | `Template "…" does not exist` / `has no "…" version` / `is PENDING` / `expects N body parameter(s)` | Template validation |
 | `… is not a valid phone number` | Use the international format, e.g. `+5575999990000` |
 | `Only public https URLs can be uploaded` / `points to a private or local address` | `upload_media` protection |
+| `Delivery uncertain: …` | The send timed out or got a 5xx; Meta may have delivered it. Don't retry blindly |
+| `Not sent: the same message … timed out … may already have been delivered` | Check the message didn't arrive, then repeat with `confirm_resend: true` |
+| `This idempotency_key was already used for a different message` | Use a new key per message |
 
 ## Retries
 
 | Situation | Reads | Sends |
 |---|---|---|
 | HTTP 429 or a throttling code (4, 17, 341, 80007, 130429) | retried | retried |
-| Timeout, network error, HTTP 5xx, codes 1, 2, 131000 | retried | **not retried**: the message may already have been delivered |
+| Timeout, network error, HTTP 5xx, codes 1, 2, 131000 | retried | **not retried**: reported as `Delivery uncertain`, and an identical resend is blocked for `WHATSAPP_UNCERTAIN_MINUTES` |
 | Any other error | not retried | not retried |
 
 Up to 3 attempts, exponential backoff with jitter, honoring `Retry-After` (at most 30 s).

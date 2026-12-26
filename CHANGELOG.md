@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.0 · 2026-12-26
+
+- **Caller idempotency keys:** every send tool accepts an optional `idempotency_key`. A keyed message is sent at most once for `WHATSAPP_IDEMPOTENCY_HOURS` (24 h), across retries, parallel calls and restarts (`WHATSAPP_IDEMPOTENCY_FILE`). Reusing a key for a different message is refused; a definite failure frees the key.
+- **Uncertain deliveries are tracked:** after a timeout, network error or 5xx the tool answers `Delivery uncertain` and an identical send is blocked for `WHATSAPP_UNCERTAIN_MINUTES` (15) unless `confirm_resend: true`. This closes the gap where an agent retrying by hand could double-send a message that had in fact arrived.
+- `server_status` shows how keys are stored and the resend block; the audit log records `uncertain` outcomes.
+- Docs: the three dedupe layers, why the server doesn't fall back to a template on its own, and what changes with several replicas.
+
 ## 0.2.1 · 2026-12-26
 
 Security and reliability fixes from a full code review.

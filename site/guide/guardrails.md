@@ -44,9 +44,25 @@ flowchart TD
 
 ## No double messages
 
-- An identical message to the same number within `WHATSAPP_DEDUPE_SECONDS` (default 60) is sent once. A duplicate gets the first result back, marked `duplicate: true`. This also holds for two identical calls fired at the same moment.
-- A send that **times out or gets a 5xx** is not retried automatically: Meta may already have delivered it. The agent gets the error and can check `get_message_status` before trying again.
+Meta's messages API has no idempotency key of its own, so the server provides three layers:
+
+| Layer | Key | Lasts | Protects against |
+|---|---|---|---|
+| **Caller key** (`idempotency_key`) | Chosen by the caller, e.g. an order or task id | `WHATSAPP_IDEMPOTENCY_HOURS` (24 h), on disk with `WHATSAPP_IDEMPOTENCY_FILE` | Retries by the caller, a crash and restart, the same job running twice |
+| **Content fingerprint** | SHA-256 of recipient, type, content and reply context, made by the server | `WHATSAPP_DEDUPE_SECONDS` (60 s), in memory | An agent repeating itself, two identical calls fired at the same moment |
+| **Uncertain delivery** | Same fingerprint | `WHATSAPP_UNCERTAIN_MINUTES` (15 min), on disk | Re-sending a message that timed out but may have arrived |
+
+- **With a caller key**, a message goes out at most once while the key is remembered. Repeats get the first result back with `duplicate: true`. Reusing a key for a *different* message is refused. A definite failure (for example 131047) frees the key so a corrected retry can go out.
+- **After a timeout, network error or 5xx**, the server never retries by itself and answers `Delivery uncertain`. An identical send is then refused until someone checks the message didn't arrive (`get_messages`, `get_message_status`, or asking the person) and repeats the call with `confirm_resend: true`.
 - Throttling (HTTP 429 and Meta's rate-limit codes) is retried up to 3 times with exponential backoff, jitter and `Retry-After`, because Meta rejects those calls before doing anything.
+
+::: tip Apps: use your own ids as keys
+If your app has a record for the message (a pending action, an order, a reminder), pass its id as `idempotency_key`. Then one click on "Send" means one message, whatever happens between your app and Meta.
+:::
+
+::: warning Several replicas
+The fingerprint window lives in each process's memory, and the key file and opt-out file are per process. Behind a load balancer, either send each caller to the same replica (sticky routing) or put `WHATSAPP_IDEMPOTENCY_FILE` and `WHATSAPP_OPTOUT_FILE` on shared storage.
+:::
 
 ## Dry run
 

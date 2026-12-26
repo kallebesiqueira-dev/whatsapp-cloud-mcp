@@ -24,6 +24,8 @@ Send a pre-approved message template. This is the only way to start a conversati
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
+| `idempotency_key` | string |  | Optional key you choose for this message (e.g. an order or task id). The same key is sent at most once, even if you retry or the server restarts.. min 8 chars, max 128 chars |
+| `confirm_resend` | boolean |  | Only after an 'uncertain delivery' error, and only once the person confirmed the message did not arrive: send it again anyway. |
 | `to` | string | yes | Recipient phone number in international format, e.g. +5575999990000 |
 | `name` | string | yes | Template name, e.g. hello_world |
 | `language` | string |  | Template language code, e.g. pt_BR, en_US, it. default `"en_US"` |
@@ -37,6 +39,8 @@ Send a free-form text message. Only works within 24h of the contact's last messa
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
+| `idempotency_key` | string |  | Optional key you choose for this message (e.g. an order or task id). The same key is sent at most once, even if you retry or the server restarts.. min 8 chars, max 128 chars |
+| `confirm_resend` | boolean |  | Only after an 'uncertain delivery' error, and only once the person confirmed the message did not arrive: send it again anyway. |
 | `to` | string | yes | Recipient phone number in international format, e.g. +5575999990000 |
 | `body` | string | yes | Message text (WhatsApp formatting like *bold* and _italic_ works). min 1 chars, max 4096 chars |
 | `preview_url` | boolean |  | Render a preview for the first URL in the text |
@@ -48,6 +52,8 @@ Send media by public https link or by a media_id returned from upload_media.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
+| `idempotency_key` | string |  | Optional key you choose for this message (e.g. an order or task id). The same key is sent at most once, even if you retry or the server restarts.. min 8 chars, max 128 chars |
+| `confirm_resend` | boolean |  | Only after an 'uncertain delivery' error, and only once the person confirmed the message did not arrive: send it again anyway. |
 | `to` | string | yes | Recipient phone number in international format, e.g. +5575999990000 |
 | `type` | `"image"` \| `"video"` \| `"audio"` \| `"document"` \| `"sticker"` | yes |  |
 | `link` | string |  | Public https URL of the file |
@@ -62,6 +68,8 @@ Send a message with up to 3 quick-reply buttons (24h window only). Replies arriv
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
+| `idempotency_key` | string |  | Optional key you choose for this message (e.g. an order or task id). The same key is sent at most once, even if you retry or the server restarts.. min 8 chars, max 128 chars |
+| `confirm_resend` | boolean |  | Only after an 'uncertain delivery' error, and only once the person confirmed the message did not arrive: send it again anyway. |
 | `to` | string | yes | Recipient phone number in international format, e.g. +5575999990000 |
 | `body` | string | yes | min 1 chars, max 1024 chars |
 | `buttons` | object[] | yes |  |
@@ -76,6 +84,8 @@ Send a menu with up to 10 options grouped in sections (24h window only). Great f
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
+| `idempotency_key` | string |  | Optional key you choose for this message (e.g. an order or task id). The same key is sent at most once, even if you retry or the server restarts.. min 8 chars, max 128 chars |
+| `confirm_resend` | boolean |  | Only after an 'uncertain delivery' error, and only once the person confirmed the message did not arrive: send it again anyway. |
 | `to` | string | yes | Recipient phone number in international format, e.g. +5575999990000 |
 | `body` | string | yes | min 1 chars, max 4096 chars |
 | `button_text` | string | yes | Label of the button that opens the list, e.g. 'See options'. min 1 chars, max 20 chars |
@@ -94,6 +104,8 @@ Send a map location (24h window only).
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
+| `idempotency_key` | string |  | Optional key you choose for this message (e.g. an order or task id). The same key is sent at most once, even if you retry or the server restarts.. min 8 chars, max 128 chars |
+| `confirm_resend` | boolean |  | Only after an 'uncertain delivery' error, and only once the person confirmed the message did not arrive: send it again anyway. |
 | `to` | string | yes | Recipient phone number in international format, e.g. +5575999990000 |
 | `latitude` | number | yes | ≥ -90, ≤ 90 |
 | `longitude` | number | yes | ≥ -180, ≤ 180 |
@@ -109,6 +121,8 @@ Add an emoji reaction to a received message. Use an empty emoji to remove the re
 | `to` | string | yes | Recipient phone number in international format, e.g. +5575999990000 |
 | `message_id` | string | yes |  |
 | `emoji` | string | yes | max 8 chars |
+| `idempotency_key` | string |  | Optional key you choose for this message (e.g. an order or task id). The same key is sent at most once, even if you retry or the server restarts.. min 8 chars, max 128 chars |
+| `confirm_resend` | boolean |  | Only after an 'uncertain delivery' error, and only once the person confirmed the message did not arrive: send it again anyway. |
 
 ### `mark_as_read` 
 

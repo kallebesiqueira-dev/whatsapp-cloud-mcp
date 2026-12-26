@@ -297,6 +297,7 @@ flowchart TD
 | Concern | How it's handled |
 |---|---|
 | Agent loops and spam | Allowlist, per-minute cap, idempotency window |
+| Retries that double-send | Optional caller `idempotency_key` (sent at most once, survives restarts); after a timeout the same message is blocked until someone checks it didn't arrive (`confirm_resend`) |
 | Consent | STOP keywords in EN/PT/ES/IT/DE/FR blocked automatically (typed text only; "Cancelar" stays a normal reply), plus `add_opt_out` |
 | Bad template calls | Validated against a 5-minute template cache before sending |
 | Flaky network or throttling | Throttling retried up to 3 times with backoff, jitter and `Retry-After`; a send that timed out is never re-sent blindly, since it may already have been delivered |
@@ -338,6 +339,9 @@ flowchart TD
 | `WHATSAPP_OPTOUT_FILE` | | | Persist the opt-out (STOP) list as JSON lines |
 | `WHATSAPP_AUDIT_FILE` | | | Append-only audit log of every send/block |
 | `WHATSAPP_DEDUPE_SECONDS` | | `60` | Identical sends in this window are sent once (`0` = off) |
+| `WHATSAPP_IDEMPOTENCY_FILE` | | | Remember caller idempotency keys and uncertain sends across restarts (JSON lines) |
+| `WHATSAPP_IDEMPOTENCY_HOURS` | | `24` | How long an `idempotency_key` is remembered |
+| `WHATSAPP_UNCERTAIN_MINUTES` | | `15` | After a timeout/5xx, block an identical resend this long unless `confirm_resend` (`0` = off) |
 | `WHATSAPP_OPTOUT_KEYWORDS` | | | Extra opt-out words, comma-separated, matched against the whole message (e.g. `chega,pode parar`) |
 | `WHATSAPP_VALIDATE_TEMPLATES` | | `true` | Check template name, language, status and parameter count before sending |
 | `MCP_TRANSPORT` | | `stdio` | `stdio` or `http` (Streamable HTTP) |
