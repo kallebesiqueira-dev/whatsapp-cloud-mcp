@@ -66,7 +66,7 @@ describe("send", () => {
 
   it("builds template components from body params", async () => {
     const f = fakeFetch();
-    await createWhatsApp(config(), f.fn).sendTemplate("5575999990000", "lembrete", "pt_BR", { bodyParams: ["Ana", "14h"] });
+    await createWhatsApp(config({ WHATSAPP_VALIDATE_TEMPLATES: "false" }), f.fn).sendTemplate("5575999990000", "lembrete", "pt_BR", { bodyParams: ["Ana", "14h"] });
     expect(f.body().template).toEqual({
       name: "lembrete",
       language: { code: "pt_BR" },
@@ -99,6 +99,7 @@ describe("send", () => {
 
   it("surfaces Graph API errors with a hint", async () => {
     const f = fakeFetch({ error: { message: "Re-engagement message", code: 131047 } }, 400);
+    // 131047 is not retryable: exactly one call
     const err = await createWhatsApp(config(), f.fn).sendText("5575999990000", "oi").catch((e) => e);
     expect(err).toBeInstanceOf(GraphApiError);
     expect(err.code).toBe(131047);

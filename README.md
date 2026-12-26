@@ -28,6 +28,9 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 - [Tools](#tools)
 - [Quick start](#quick-start)
 - [Receiving messages (webhook)](#receiving-messages-webhook)
+- [Remote mode & Docker](#remote-mode--docker)
+- [Production-grade by design](#production-grade-by-design)
+- [Resources & prompts](#resources--prompts)
 - [Configuration](#configuration)
 - [The 24-hour rule](#the-24-hour-rule)
 - [Architecture](#architecture)
@@ -44,19 +47,26 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 | Ban risk | ✅ None from the integration itself | ⚠️ High |
 | Templates, buttons, lists | ✅ | Partial |
 | Delivery and read receipts | ✅ Via signed webhook | Partial |
-| Safe for agents | ✅ Allowlist, rate cap, dry run | ❌ |
-| Runs on | `npx`, no server needed | A phone or headless browser kept online |
+| Safe for agents | ✅ Allowlist, rate cap, dedupe, opt-out, dry run | ❌ |
+| STOP / unsubscribe | ✅ Detected in 6 languages, auto-blocked | ❌ |
+| Runs on | `npx` (stdio), Docker or remote HTTP | A phone or headless browser kept online |
 
 - **Built for agents.** Tool descriptions teach the model the 24h rule, and errors come back with plain-English fixes (`131047 → use a template`).
 - **Guardrails by default:**
   - a recipient allowlist;
   - a 20 messages/minute cap;
+  - idempotent sends (no double messages when the agent retries);
+  - automatic STOP/PARAR/SAIR opt-out;
+  - template validation before anything reaches Meta;
   - dry-run mode;
   - signature verification on every webhook.
 
   A looping agent can't spam your contacts or burn your quality rating.
+- **Resilient.** Exponential backoff with jitter on 429, 5xx and throttling codes honors `Retry-After`, with 30s timeouts.
+- **Auditable.** An append-only JSONL audit trail records every send, block and opt-out, without storing message bodies.
+- **Full MCP surface.** 20 tools with annotations and structured output, 3 resources and 3 prompts, over stdio or Streamable HTTP.
 - **Two-way.** An optional inbox receives messages and statuses, so the agent knows who replied and whether it may still answer freely.
-- **Small and auditable.** About 1k lines of strict TypeScript, two runtime dependencies (`@modelcontextprotocol/sdk`, `zod`), unit-tested and CI on Node 20/22.
+- **Small and tested.** Strict TypeScript with two runtime dependencies (`@modelcontextprotocol/sdk`, `zod`). 31 tests with coverage thresholds, CI on Node 20/22/24, CodeQL and a Docker smoke test.
 
 ## How it works
 
@@ -107,6 +117,8 @@ sequenceDiagram
 | `list_conversations` | Who wrote recently | inbox |
 | `get_messages` | Incoming messages and whether the 24h window is open | inbox |
 | `get_message_status` | Sent, delivered, read and failed history | inbox |
+| `list_opt_outs` / `add_opt_out` | Contacts who asked to stop; sends to them are blocked | n/a |
+| `server_status` | Active guardrails, dry-run, inbox and opt-out counts | n/a |
 
 ## Quick start
 
@@ -216,6 +228,81 @@ flowchart LR
     I --> T3[get_message_status]
 ```
 
+## Remote mode & Docker
+
+Run it once on a server and share it with every agent and teammate through **Streamable HTTP**. In this mode the webhook is served on the same port.
+
+```bash
+docker run -d -p 3000:3000 \
+  -e WHATSAPP_ACCESS_TOKEN=EAAG... -e WHATSAPP_PHONE_NUMBER_ID=123 -e WHATSAPP_BUSINESS_ACCOUNT_ID=456 \
+  -e MCP_HTTP_AUTH_TOKEN=$(openssl rand -hex 32) \
+  -e WHATSAPP_APP_SECRET=... -e WHATSAPP_WEBHOOK_VERIFY_TOKEN=... \
+  ghcr.io/kallebesiqueira-dev/whatsapp-cloud-mcp
+```
+
+| Endpoint | Purpose |
+|---|---|
+| `POST /mcp` | MCP (Streamable HTTP, stateless), `Authorization: Bearer <token>` |
+| `GET/POST /webhook` | Meta webhook (verification + signed events) |
+| `GET /healthz` | Liveness check for Docker or Kubernetes |
+
+Client config for remote servers:
+
+```json
+{ "mcpServers": { "whatsapp": { "type": "http", "url": "https://mcp.example.com/mcp", "headers": { "Authorization": "Bearer <token>" } } } }
+```
+
+## Production-grade by design
+
+Every send goes through the same pipeline, so the rules hold no matter which tool the agent picks:
+
+```mermaid
+flowchart TD
+    A[Tool call from agent] --> B[Normalize to E.164]
+    B --> C{Opted out?<br/>STOP / PARAR / SAIR}
+    C -- yes --> X1[Blocked · audited]
+    C -- no --> D{In allowlist?}
+    D -- no --> X2[Blocked · audited]
+    D -- yes --> E{Under per-minute cap?}
+    E -- no --> X3[Rate limited]
+    E -- yes --> F{Template?}
+    F -- yes --> G{Exists · APPROVED ·<br/>right language · right param count?}
+    G -- no --> X4[Clear error before hitting Meta]
+    G -- yes --> H
+    F -- no --> H{Dry run?}
+    H -- yes --> Y1[Return payload · audited]
+    H -- no --> I{Identical send in<br/>last 60s?}
+    I -- yes --> Y2[Return first result · no double message]
+    I -- no --> J[POST to Graph API]
+    J -- "429 / 5xx / throttled" --> K[Backoff + jitter,<br/>honor Retry-After] --> J
+    J -- ok --> Y3[wamid · audited]
+    J -- business error --> Y4[Error + human hint<br/>e.g. 131047 → use a template]
+```
+
+| Concern | How it's handled |
+|---|---|
+| Agent loops and spam | Allowlist, per-minute cap, idempotency window |
+| Consent | STOP keywords in EN/PT/ES/IT/DE/FR blocked automatically, plus `add_opt_out` |
+| Bad template calls | Validated against a 5-minute template cache before sending |
+| Flaky network or throttling | Up to 3 attempts, exponential backoff with jitter, `Retry-After` |
+| Forged webhooks | HMAC-SHA256 on the raw body, timing-safe compare, 1 MB limit |
+| Duplicate webhook deliveries | Deduplicated in the inbox |
+| Compliance and debugging | JSONL audit trail without message bodies |
+| Secrets | Never logged; stdout reserved for the MCP stream |
+| Remote access | Bearer token with timing-safe compare; binds to `127.0.0.1` by default |
+| Supply chain | Two runtime deps, Dependabot, CodeQL, npm provenance on release |
+
+## Resources & prompts
+
+| Type | Name | What it gives the agent |
+|---|---|---|
+| Resource | `whatsapp://templates` | Approved templates with parameter counts |
+| Resource | `whatsapp://phone` | Quality rating and messaging tier |
+| Resource | `whatsapp://conversations` | Recent conversations from the inbox |
+| Prompt | `reply_to_customer` | Reads the thread, picks free text or a template by the 24h window, asks before sending |
+| Prompt | `appointment_reminder` | Sends a reminder template and handles rescheduling with a list menu |
+| Prompt | `inbox_digest` | Summarizes today's conversations and who needs a reply first, without sending |
+
 ## Configuration
 
 | Variable | Required | Default | Description |
@@ -233,6 +320,14 @@ flowchart LR
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | with webhook | | Token typed in the Meta dashboard |
 | `WHATSAPP_APP_SECRET` | with webhook | | Verifies `X-Hub-Signature-256` |
 | `WHATSAPP_INBOX_FILE` | | | Persist received events as JSON lines |
+| `WHATSAPP_OPTOUT_FILE` | | | Persist the opt-out (STOP) list as JSON lines |
+| `WHATSAPP_AUDIT_FILE` | | | Append-only audit log of every send/block |
+| `WHATSAPP_DEDUPE_SECONDS` | | `60` | Identical sends in this window are sent once (`0` = off) |
+| `WHATSAPP_VALIDATE_TEMPLATES` | | `true` | Check template name, language, status and parameter count before sending |
+| `MCP_TRANSPORT` | | `stdio` | `stdio` or `http` (Streamable HTTP) |
+| `MCP_HTTP_PORT` / `MCP_HTTP_HOST` | | `3000` / `127.0.0.1` | HTTP listener |
+| `MCP_HTTP_AUTH_TOKEN` | with http | | Bearer token clients must send |
+| `MCP_HTTP_PATH` | | `/mcp` | MCP endpoint path |
 
 ## The 24-hour rule
 
@@ -266,7 +361,7 @@ classDiagram
       +connect(StdioServerTransport)
     }
     class Tools {
-      17 tools · zod schemas
+      20 tools · zod schemas
       +windowNote()
       +fail() hints
     }
@@ -300,6 +395,19 @@ classDiagram
     class Config {
       loadConfig(env)
     }
+    class SuppressionList {
+      +has() +add() +list()
+    }
+    class AuditLog {
+      +write(record)
+    }
+    class Resources {
+      3 resources · 3 prompts
+    }
+    McpServer --> Resources
+    WhatsApp --> AuditLog
+    SendGuard --> SuppressionList
+    WebhookServer ..> SuppressionList : STOP replies
     McpServer --> Tools
     Tools --> WhatsApp
     Tools --> Inbox
@@ -312,10 +420,13 @@ classDiagram
 
 ```
 src/
-├── index.ts     # entry: stdio MCP server + optional webhook
+├── index.ts     # entry: stdio or Streamable HTTP, webhook, graceful shutdown
+├── resources.ts # MCP resources and prompts
+├── optout.ts    # STOP keyword detection + suppression list
+├── audit.ts     # append-only JSONL audit log
 ├── tools.ts     # tool definitions (zod schemas, descriptions, error hints)
 ├── whatsapp.ts  # Cloud API client: messages, templates, media
-├── graph.ts     # fetch wrapper, GraphApiError, human hints per error code
+├── graph.ts     # fetch wrapper: retries, backoff, timeouts, error hints
 ├── guard.ts     # allowlist + per-minute rate cap
 ├── webhook.ts   # signature check, payload parser, HTTP server
 ├── inbox.ts     # deduped event store, conversations, 24h window
@@ -366,12 +477,14 @@ Only in your MCP client's config or environment. The server never logs them, and
 
 ## Roadmap
 
-- [ ] Publish to npm (`npx whatsapp-cloud-mcp`)
-- [ ] Streamable HTTP transport for remote and hosted deployments
+- [x] Streamable HTTP transport, Docker image and health check
+- [x] Opt-out handling, idempotency, template validation, audit log
+- [ ] Publish to npm and the official MCP Registry (`server.json` included)
+- [ ] OAuth 2.1 for remote mode
 - [ ] WhatsApp Flows and product catalog messages
 - [ ] Template carousels and media headers
 - [ ] SQLite inbox and multi-number support
-- [ ] Docker image
+- [ ] OpenTelemetry traces and metrics
 
 ## Use responsibly
 
@@ -383,7 +496,8 @@ PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). For security issues, se
 
 ```bash
 npm install
-npm test         # unit tests (no network)
+npm test         # 31 tests, no network
+npm run test:coverage
 npm run build
 WHATSAPP_ACCESS_TOKEN=x WHATSAPP_PHONE_NUMBER_ID=1 WHATSAPP_DRY_RUN=1 \
   npx @modelcontextprotocol/inspector node dist/index.js

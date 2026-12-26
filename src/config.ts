@@ -18,6 +18,16 @@ export interface Config {
   };
   /** Where received messages are persisted (JSON lines). null = memory only. */
   inboxFile: string | null;
+  /** Append-only JSON-lines log of every outgoing action. */
+  auditFile: string | null;
+  /** Opt-out (STOP) list, persisted as JSON lines. */
+  suppressionFile: string | null;
+  /** Identical sends to the same number within this window are returned once (0 = off). */
+  dedupeSeconds: number;
+  /** Check template name, status and parameter count before sending. */
+  validateTemplates: boolean;
+  transport: "stdio" | "http";
+  http: { port: number; host: string; authToken: string | null; path: string };
 }
 
 function bool(value: string | undefined): boolean {
@@ -49,6 +59,11 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   }
 
   const webhookPort = opt(env.WHATSAPP_WEBHOOK_PORT);
+  const transport = (opt(env.MCP_TRANSPORT) ?? "stdio").toLowerCase() === "http" ? "http" : "stdio";
+  const authToken = opt(env.MCP_HTTP_AUTH_TOKEN);
+  if (transport === "http" && !authToken) {
+    throw new Error("MCP_TRANSPORT=http requires MCP_HTTP_AUTH_TOKEN (clients send it as a Bearer token).");
+  }
   return {
     accessToken: accessToken!,
     phoneNumberId: phoneNumberId!,
@@ -68,5 +83,16 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       path: opt(env.WHATSAPP_WEBHOOK_PATH) ?? "/webhook",
     },
     inboxFile: opt(env.WHATSAPP_INBOX_FILE),
+    auditFile: opt(env.WHATSAPP_AUDIT_FILE),
+    suppressionFile: opt(env.WHATSAPP_OPTOUT_FILE),
+    dedupeSeconds: int(env.WHATSAPP_DEDUPE_SECONDS, 60),
+    validateTemplates: env.WHATSAPP_VALIDATE_TEMPLATES == null ? true : bool(env.WHATSAPP_VALIDATE_TEMPLATES),
+    transport,
+    http: {
+      port: int(env.MCP_HTTP_PORT, 3000) || 3000,
+      host: opt(env.MCP_HTTP_HOST) ?? "127.0.0.1",
+      authToken,
+      path: opt(env.MCP_HTTP_PATH) ?? "/mcp",
+    },
   };
 }

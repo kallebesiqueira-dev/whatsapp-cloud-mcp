@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { createServer, type Server } from "node:http";
+import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
 import type { Config } from "./config.js";
 import type { Inbox, InboxEvent } from "./inbox.js";
 
@@ -99,21 +99,20 @@ export function parseWebhook(body: unknown): InboxEvent[] {
   return events;
 }
 
-/** Small HTTP server for Meta webhooks: GET verification + signed POST events. */
-export function startWebhookServer(config: Config, inbox: Inbox, log: (msg: string) => void): Server | null {
-  const { port, host, verifyToken, appSecret, path } = config.webhook;
-  if (!port) return null;
-  if (!appSecret) {
-    log("WHATSAPP_WEBHOOK_PORT is set but WHATSAPP_APP_SECRET is missing: webhook disabled (unsigned events are refused).");
-    return null;
-  }
+export type RequestHandler = (req: IncomingMessage, res: ServerResponse) => void;
 
-  const server = createServer((req, res) => {
+/**
+ * Handler for Meta webhooks: GET verification + signed POST events.
+ * `onEvents` runs after the events are stored (used for opt-out detection).
+ */
+export function createWebhookHandler(
+  config: Config,
+  inbox: Inbox,
+  onEvents: (events: InboxEvent[]) => void = () => {},
+): RequestHandler {
+  const { verifyToken, appSecret } = config.webhook;
+  return (req, res) => {
     const url = new URL(req.url ?? "/", "http://localhost");
-    if (url.pathname !== path) {
-      res.writeHead(404).end();
-      return;
-    }
     if (req.method === "GET") {
       const ok =
         url.searchParams.get("hub.mode") === "subscribe" &&
@@ -128,27 +127,62 @@ export function startWebhookServer(config: Config, inbox: Inbox, log: (msg: stri
       res.writeHead(405).end();
       return;
     }
+    readBody(req, 1_000_000)
+      .then((raw) => {
+        if (!appSecret || !verifySignature(raw, req.headers["x-hub-signature-256"] as string | undefined, appSecret)) {
+          res.writeHead(401).end("invalid signature");
+          return;
+        }
+        let events: InboxEvent[];
+        try {
+          events = parseWebhook(JSON.parse(raw.toString("utf8")));
+        } catch {
+          res.writeHead(400).end("invalid json");
+          return;
+        }
+        inbox.add(events);
+        onEvents(events);
+        res.writeHead(200, { "content-type": "application/json" }).end('{"ok":true}');
+      })
+      .catch(() => res.writeHead(413).end("payload too large"));
+  };
+}
+
+export function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
+  return new Promise((resolve, reject) => {
     const chunks: Buffer[] = [];
     let size = 0;
     req.on("data", (chunk: Buffer) => {
       size += chunk.length;
-      if (size > 1_000_000) req.destroy();
-      else chunks.push(chunk);
+      if (size > limit) {
+        reject(new Error("too large"));
+        req.destroy();
+      } else chunks.push(chunk);
     });
-    req.on("end", () => {
-      const raw = Buffer.concat(chunks);
-      if (!verifySignature(raw, req.headers["x-hub-signature-256"] as string | undefined, appSecret)) {
-        res.writeHead(401).end("invalid signature");
-        return;
-      }
-      try {
-        const events = parseWebhook(JSON.parse(raw.toString("utf8")));
-        inbox.add(events);
-        res.writeHead(200, { "content-type": "application/json" }).end('{"ok":true}');
-      } catch {
-        res.writeHead(400).end("invalid json");
-      }
-    });
+    req.on("end", () => resolve(Buffer.concat(chunks)));
+    req.on("error", reject);
+  });
+}
+
+/** Standalone webhook server (used with the stdio transport). */
+export function startWebhookServer(
+  config: Config,
+  inbox: Inbox,
+  log: (msg: string) => void,
+  onEvents?: (events: InboxEvent[]) => void,
+): Server | null {
+  const { port, host, appSecret, path } = config.webhook;
+  if (!port) return null;
+  if (!appSecret) {
+    log("WHATSAPP_WEBHOOK_PORT is set but WHATSAPP_APP_SECRET is missing: webhook disabled (unsigned events are refused).");
+    return null;
+  }
+  const handler = createWebhookHandler(config, inbox, onEvents);
+  const server = createServer((req, res) => {
+    const url = new URL(req.url ?? "/", "http://localhost");
+    if (url.pathname === "/healthz") return void res.writeHead(200, { "content-type": "application/json" }).end('{"ok":true}');
+    if (url.pathname !== path) return void res.writeHead(404).end();
+    handler(req, res);
   });
   server.listen(port, host, () => log(`Webhook listening on http://${host}:${port}${path}`));
   return server;

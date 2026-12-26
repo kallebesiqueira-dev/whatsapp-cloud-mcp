@@ -1,6 +1,9 @@
+import { createHash } from "node:crypto";
+import { AuditLog } from "./audit.js";
 import type { Config } from "./config.js";
-import { createGraph, type FetchLike } from "./graph.js";
+import { createGraph, GraphApiError, type FetchLike, type GraphOptions } from "./graph.js";
 import { SendGuard } from "./guard.js";
+import { SuppressionList } from "./optout.js";
 import { toE164Digits } from "./phone.js";
 
 export type MediaKind = "image" | "video" | "audio" | "document" | "sticker";
@@ -9,7 +12,17 @@ export interface SendResult {
   messageId: string | null;
   to: string;
   dryRun: boolean;
+  /** True when an identical message to the same number was already sent moments ago. */
+  duplicate?: boolean;
   payload?: Record<string, unknown>;
+}
+
+export interface WhatsAppDeps {
+  fetchImpl?: FetchLike;
+  graph?: Omit<GraphOptions, "fetchImpl">;
+  suppression?: SuppressionList;
+  audit?: AuditLog;
+  now?: () => number;
 }
 
 export interface Template {
@@ -41,13 +54,29 @@ function clip(text: string, max: number): string {
   return text.length > max ? text.slice(0, max) : text;
 }
 
-export function createWhatsApp(config: Config, fetchImpl: FetchLike = fetch) {
-  const graph = createGraph(config, fetchImpl);
-  const guard = new SendGuard(config);
+export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | FetchLike = {}) {
+  const deps: WhatsAppDeps = typeof depsOrFetch === "function" ? { fetchImpl: depsOrFetch } : depsOrFetch;
+  const fetchImpl = deps.fetchImpl ?? fetch;
+  const now = deps.now ?? Date.now;
+  const graph = createGraph(config, { ...deps.graph, fetchImpl });
+  const suppression = deps.suppression ?? new SuppressionList();
+  const audit = deps.audit ?? new AuditLog(null);
+  const guard = new SendGuard(config, now, suppression);
+  const recent = new Map<string, { at: number; result: SendResult }>();
 
-  async function send(toInput: string, type: string, content: Record<string, unknown>, context?: string) {
+  function fingerprint(payload: Record<string, unknown>): string {
+    return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
+  }
+
+  async function send(toInput: string, type: string, content: Record<string, unknown>, context?: string): Promise<SendResult> {
     const to = toE164Digits(toInput);
-    guard.check(to);
+    const meta = { action: `send_${type}`, to, type, template: type === "template" ? String(content.name) : undefined };
+    try {
+      guard.check(to);
+    } catch (error) {
+      audit.write({ ...meta, outcome: "blocked", error: (error as Error).message });
+      throw error;
+    }
     const payload: Record<string, unknown> = {
       messaging_product: "whatsapp",
       recipient_type: "individual",
@@ -56,13 +85,39 @@ export function createWhatsApp(config: Config, fetchImpl: FetchLike = fetch) {
       [type]: content,
     };
     if (context) payload.context = { message_id: context };
-    if (config.dryRun) return { messageId: null, to, dryRun: true, payload } satisfies SendResult;
-    const data = await graph<{ messages?: { id?: string }[] }>(`/${config.phoneNumberId}/messages`, {
-      method: "POST",
-      body: JSON.stringify(payload),
-    });
-    guard.record();
-    return { messageId: data.messages?.[0]?.id ?? null, to, dryRun: false } satisfies SendResult;
+    if (config.dryRun) {
+      audit.write({ ...meta, outcome: "dry_run" });
+      return { messageId: null, to, dryRun: true, payload };
+    }
+
+    // Agents retry on timeouts and sometimes repeat themselves: never send the
+    // exact same message to the same person twice within the dedupe window.
+    const key = fingerprint(payload);
+    if (config.dedupeSeconds > 0) {
+      const cutoff = now() - config.dedupeSeconds * 1000;
+      for (const [k, v] of recent) if (v.at < cutoff) recent.delete(k);
+      const hit = recent.get(key);
+      if (hit) {
+        audit.write({ ...meta, messageId: hit.result.messageId, outcome: "duplicate" });
+        return { ...hit.result, duplicate: true };
+      }
+    }
+
+    try {
+      const data = await graph<{ messages?: { id?: string }[] }>(`/${config.phoneNumberId}/messages`, {
+        method: "POST",
+        body: JSON.stringify(payload),
+      });
+      guard.record();
+      const result: SendResult = { messageId: data.messages?.[0]?.id ?? null, to, dryRun: false };
+      if (config.dedupeSeconds > 0) recent.set(key, { at: now(), result });
+      audit.write({ ...meta, messageId: result.messageId, outcome: "sent" });
+      return result;
+    } catch (error) {
+      const message = error instanceof GraphApiError && error.code != null ? `${error.code} ${error.message}` : (error as Error).message;
+      audit.write({ ...meta, outcome: "error", error: message });
+      throw error;
+    }
   }
 
   function requireWaba(): string {
@@ -72,8 +127,49 @@ export function createWhatsApp(config: Config, fetchImpl: FetchLike = fetch) {
     return config.wabaId;
   }
 
-  return {
+  // Template cache used to validate sends before they reach Meta (5 minutes).
+  let templateCache: { at: number; list: Template[] } | null = null;
+
+  async function cachedTemplates(): Promise<Template[]> {
+    if (templateCache && now() - templateCache.at < 5 * 60_000) return templateCache.list;
+    const list = await api.listTemplates();
+    templateCache = { at: now(), list };
+    return list;
+  }
+
+  async function validateTemplate(name: string, language: string, bodyParams: number | null) {
+    if (!config.validateTemplates || !config.wabaId || config.dryRun) return;
+    let list: Template[];
+    try {
+      list = await cachedTemplates();
+    } catch {
+      return; // validation is best-effort; Meta will still reject bad sends
+    }
+    const sameName = list.filter((t) => t.name === name);
+    if (sameName.length === 0) {
+      const close = list.filter((t) => t.name.includes(name) || name.includes(t.name)).map((t) => t.name);
+      throw new Error(
+        `Template "${name}" does not exist on this account.${close.length ? ` Did you mean: ${[...new Set(close)].join(", ")}?` : ""} Use list_templates.`,
+      );
+    }
+    const match = sameName.find((t) => t.language === language);
+    if (!match) {
+      throw new Error(`Template "${name}" has no "${language}" version. Available: ${sameName.map((t) => t.language).join(", ")}.`);
+    }
+    if (match.status !== "APPROVED") {
+      throw new Error(`Template "${name}" (${language}) is ${match.status}, not APPROVED. It can't be sent yet.`);
+    }
+    if (bodyParams != null && bodyParams !== match.parameterCount) {
+      throw new Error(
+        `Template "${name}" expects ${match.parameterCount} body parameter(s) but got ${bodyParams}. Body: "${match.body}"`,
+      );
+    }
+  }
+
+  const api = {
     config,
+    suppression,
+
 
     async sendText(to: string, body: string, opts: { previewUrl?: boolean; replyTo?: string } = {}) {
       return send(to, "text", { body: clip(body, 4096), preview_url: opts.previewUrl ?? false }, opts.replyTo);
@@ -85,6 +181,15 @@ export function createWhatsApp(config: Config, fetchImpl: FetchLike = fetch) {
       language: string,
       opts: { bodyParams?: string[]; headerParams?: string[]; components?: unknown[] } = {},
     ) {
+      // Blocked contacts fail fast, before any template lookup hits the API.
+      const digits = toE164Digits(to);
+      try {
+        guard.check(digits);
+      } catch (error) {
+        audit.write({ action: "send_template", to: digits, type: "template", template: name, outcome: "blocked", error: (error as Error).message });
+        throw error;
+      }
+      await validateTemplate(name, language, opts.components?.length ? null : (opts.bodyParams?.length ?? 0));
       const template: Record<string, unknown> = { name, language: { code: language } };
       if (opts.components?.length) {
         template.components = opts.components;
@@ -268,6 +373,7 @@ export function createWhatsApp(config: Config, fetchImpl: FetchLike = fetch) {
       return graph<{ url?: string; mime_type?: string; file_size?: number; sha256?: string; id?: string }>(`/${mediaId}`);
     },
   };
+  return api;
 }
 
 export type WhatsApp = ReturnType<typeof createWhatsApp>;

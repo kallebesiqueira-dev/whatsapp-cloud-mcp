@@ -24,6 +24,8 @@ const HINTS: Record<number, string> = {
   132001: "Template not found for this name/language. Check list_templates for the exact name and language code.",
   132000: "Wrong number of template parameters. Check the template body placeholders ({{1}}, {{2}}...).",
   131056: "Too many messages to the same user in a short time (pair rate limit). Slow down.",
+  130429: "Cloud API throughput limit reached. The server retried with backoff; try again shortly.",
+  131049: "Meta chose not to deliver this marketing message to keep ecosystem engagement healthy. Try later or use a utility template.",
   190: "Access token expired or invalid. Generate a new one (a System User token does not expire).",
   100: "Invalid parameter. Check the phone number id, WABA id and request fields.",
 };
@@ -32,30 +34,73 @@ export function hintFor(code: number | null): string | null {
   return code != null ? (HINTS[code] ?? null) : null;
 }
 
+/** Transient failures worth retrying: HTTP 429/5xx and Graph throttling codes. */
+const RETRYABLE_CODES = new Set([1, 2, 4, 17, 341, 80007, 130429, 131000]);
+
+export function isRetryable(error: GraphApiError): boolean {
+  return error.status === 429 || error.status >= 500 || (error.code != null && RETRYABLE_CODES.has(error.code));
+}
+
 interface GraphErrorBody {
   error?: { message?: string; code?: number; error_data?: { details?: string } };
 }
 
-export function createGraph(config: Pick<Config, "accessToken" | "graphVersion">, fetchImpl: FetchLike = fetch) {
+export interface GraphOptions {
+  fetchImpl?: FetchLike;
+  /** Max attempts including the first (default 3). */
+  maxAttempts?: number;
+  /** Base backoff in ms, doubled each retry with jitter (default 500). */
+  baseDelayMs?: number;
+  sleep?: (ms: number) => Promise<void>;
+}
+
+const defaultSleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+export function createGraph(config: Pick<Config, "accessToken" | "graphVersion">, options: GraphOptions | FetchLike = {}) {
+  const opts: GraphOptions = typeof options === "function" ? { fetchImpl: options } : options;
+  const fetchImpl = opts.fetchImpl ?? fetch;
+  const maxAttempts = Math.max(1, opts.maxAttempts ?? 3);
+  const baseDelay = opts.baseDelayMs ?? 500;
+  const sleep = opts.sleep ?? defaultSleep;
   const base = `https://graph.facebook.com/${config.graphVersion}`;
 
-  return async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
+  async function once<T>(url: string, init: RequestInit): Promise<{ data: T } | { error: GraphApiError; retryAfterMs: number | null }> {
     const headers = new Headers(init.headers);
     headers.set("authorization", `Bearer ${config.accessToken}`);
     if (init.body && typeof init.body === "string") headers.set("content-type", "application/json");
-    const response = await fetchImpl(path.startsWith("http") ? path : `${base}${path}`, { ...init, headers });
+    let response: Response;
+    try {
+      response = await fetchImpl(url, { ...init, headers, signal: init.signal ?? AbortSignal.timeout(30_000) });
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : String(cause);
+      return { error: new GraphApiError(`Network error calling the Graph API: ${message}`, 0, null, null), retryAfterMs: null };
+    }
     const data: unknown = await response.json().catch(() => ({}));
-    if (!response.ok) {
-      const error = (data as GraphErrorBody).error;
-      const code = typeof error?.code === "number" ? error.code : null;
-      throw new GraphApiError(
+    if (response.ok) return { data: data as T };
+    const error = (data as GraphErrorBody).error;
+    const retryAfter = Number(response.headers.get("retry-after"));
+    return {
+      error: new GraphApiError(
         error?.message ?? `Graph API request failed with status ${response.status}`,
         response.status,
-        code,
+        typeof error?.code === "number" ? error.code : null,
         error?.error_data?.details ?? null,
-      );
+      ),
+      retryAfterMs: Number.isFinite(retryAfter) && retryAfter > 0 ? retryAfter * 1000 : null,
+    };
+  }
+
+  return async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
+    const url = path.startsWith("http") ? path : `${base}${path}`;
+    // Multipart bodies (FormData) can be re-sent; streams could not, but we never use them.
+    for (let attempt = 1; ; attempt++) {
+      const result = await once<T>(url, init);
+      if ("data" in result) return result.data;
+      const retry = attempt < maxAttempts && (result.error.status === 0 || isRetryable(result.error));
+      if (!retry) throw result.error;
+      const backoff = baseDelay * 2 ** (attempt - 1);
+      await sleep(Math.min(30_000, result.retryAfterMs ?? backoff + Math.random() * backoff * 0.25));
     }
-    return data as T;
   };
 }
 

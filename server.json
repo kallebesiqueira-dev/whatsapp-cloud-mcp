@@ -1,0 +1,22 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/2025-09-29/server.schema.json",
+  "name": "io.github.kallebesiqueira-dev/whatsapp-cloud-mcp",
+  "title": "WhatsApp Cloud API",
+  "description": "Send and read WhatsApp messages, templates and media through the official WhatsApp Business Cloud API, with guardrails for agents.",
+  "repository": { "url": "https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp", "source": "github" },
+  "version": "0.2.0",
+  "packages": [
+    {
+      "registryType": "npm",
+      "identifier": "whatsapp-cloud-mcp",
+      "version": "0.2.0",
+      "transport": { "type": "stdio" },
+      "environmentVariables": [
+        { "name": "WHATSAPP_ACCESS_TOKEN", "description": "Cloud API access token", "isRequired": true, "isSecret": true },
+        { "name": "WHATSAPP_PHONE_NUMBER_ID", "description": "Sender phone number ID", "isRequired": true },
+        { "name": "WHATSAPP_BUSINESS_ACCOUNT_ID", "description": "WhatsApp Business Account ID (for templates)" },
+        { "name": "WHATSAPP_ALLOWED_RECIPIENTS", "description": "Comma-separated numbers the agent may message" }
+      ]
+    }
+  ]
+}

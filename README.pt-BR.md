@@ -26,6 +26,13 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 
   Um agente em loop não consegue mandar spam nem derrubar a qualidade do seu número.
 - **Mão dupla.** O webhook opcional recebe as mensagens e os status de entrega.
+- **Nível produção:**
+  - descadastro automático quando o cliente responde STOP, PARAR ou SAIR (em 6 idiomas);
+  - nada de mensagem duplicada quando o agente tenta de novo;
+  - validação do template antes de enviar;
+  - novas tentativas com espera crescente quando a Meta limita;
+  - log de auditoria;
+  - modo remoto por HTTP com token e imagem Docker.
 - **Zero infraestrutura.** Roda com `npx`.
 
 ## Como começar

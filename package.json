@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-cloud-mcp",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "MCP server for the official WhatsApp Business Cloud API: let Claude, Cursor and other AI agents send and read WhatsApp messages, templates and media.",
   "main": "dist/index.js",
   "scripts": {
@@ -9,7 +9,8 @@
     "test": "vitest run",
     "typecheck": "tsc --noEmit",
     "prepublishOnly": "npm run build && npm test",
-    "prepare": "tsc && chmod +x dist/index.js"
+    "prepare": "tsc && chmod +x dist/index.js",
+    "test:coverage": "vitest run --coverage"
   },
   "keywords": [
     "mcp",
@@ -29,6 +30,8 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
+    "@vitest/coverage-v8": "^5.1.2",
+    "tsx": "^4.23.16",
     "typescript": "^5.9.3",
     "vitest": "^5.1.2"
   },
@@ -52,5 +55,6 @@
   },
   "engines": {
     "node": ">=20"
-  }
+  },
+  "mcpName": "io.github.kallebesiqueira-dev/whatsapp-cloud-mcp"
 }

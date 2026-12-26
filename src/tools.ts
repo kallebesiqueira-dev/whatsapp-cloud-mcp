@@ -2,12 +2,16 @@ import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import { z } from "zod";
 import { GraphApiError, hintFor } from "./graph.js";
 import type { Inbox } from "./inbox.js";
+import type { SuppressionList } from "./optout.js";
 import type { WhatsApp } from "./whatsapp.js";
 
-type ToolResult = { content: { type: "text"; text: string }[]; isError?: boolean };
+type ToolResult = { content: { type: "text"; text: string }[]; structuredContent?: Record<string, unknown>; isError?: boolean };
 
 function ok(data: unknown): ToolResult {
-  return { content: [{ type: "text", text: typeof data === "string" ? data : JSON.stringify(data, null, 2) }] };
+  if (typeof data === "string") return { content: [{ type: "text", text: data }] };
+  // structuredContent lets clients use results programmatically; it must be an object.
+  const structured = Array.isArray(data) ? { items: data } : (data as Record<string, unknown>);
+  return { content: [{ type: "text", text: JSON.stringify(data, null, 2) }], structuredContent: structured };
 }
 
 function fail(error: unknown): ToolResult {
@@ -35,7 +39,15 @@ const to = z.string().describe("Recipient phone number in international format, 
 const send = { destructiveHint: false, idempotentHint: false, openWorldHint: true, readOnlyHint: false } as const;
 const read = { readOnlyHint: true, openWorldHint: true } as const;
 
-export function registerTools(server: McpServer, wa: WhatsApp, inbox: Inbox, webhookEnabled: boolean) {
+export interface ToolContext {
+  wa: WhatsApp;
+  inbox: Inbox;
+  suppression: SuppressionList;
+  webhookEnabled: boolean;
+}
+
+export function registerTools(server: McpServer, ctx: ToolContext) {
+  const { wa, inbox, suppression, webhookEnabled } = ctx;
   const windowNote = (contact: string) => {
     if (!webhookEnabled) return undefined;
     const w = inbox.windowOpen(contact);
@@ -327,5 +339,53 @@ export function registerTools(server: McpServer, wa: WhatsApp, inbox: Inbox, web
       annotations: { readOnlyHint: true },
     },
     run((a: { message_id: string }) => (webhookEnabled ? inbox.status(a.message_id) : inboxDisabled)),
+  );
+
+  server.registerTool(
+    "list_opt_outs",
+    {
+      title: "List opted-out contacts",
+      description: "Contacts who asked to stop receiving messages (detected automatically from STOP/PARAR/SAIR... replies or added manually). Sends to them are blocked.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    run(() => suppression.list()),
+  );
+
+  server.registerTool(
+    "add_opt_out",
+    {
+      title: "Block a contact (opt-out)",
+      description: "Record that a contact asked not to be messaged (e.g. they said so in a call). All future sends to this number are blocked.",
+      inputSchema: { phone: to, reason: z.string().max(200).optional() },
+      annotations: { idempotentHint: true },
+    },
+    run((a: { phone: string; reason?: string }) => suppression.add(a.phone, a.reason ?? "added manually")),
+  );
+
+  server.registerTool(
+    "server_status",
+    {
+      title: "Server status and guardrails",
+      description: "Show how this server is configured: dry-run, allowlist, rate limit, dedupe window, inbox and opt-out counts.",
+      inputSchema: {},
+      annotations: { readOnlyHint: true },
+    },
+    run(() => {
+      const c = wa.config;
+      return {
+        phoneNumberId: c.phoneNumberId,
+        templatesEnabled: c.wabaId != null,
+        dryRun: c.dryRun,
+        allowlist: c.allowedRecipients.length ? `${c.allowedRecipients.length} number(s)` : "off (any number)",
+        maxPerMinute: c.maxPerMinute || "off",
+        dedupeSeconds: c.dedupeSeconds || "off",
+        templateValidation: c.validateTemplates,
+        inbox: webhookEnabled ? "on" : "off",
+        optOuts: suppression.list().length,
+        auditLog: c.auditFile ? "on" : "off",
+        transport: c.transport,
+      };
+    }),
   );
 }

@@ -1,4 +1,5 @@
 import type { Config } from "./config.js";
+import type { SuppressionList } from "./optout.js";
 
 /**
  * Safety rails for agents: an optional recipient allowlist and a per-minute cap,
@@ -10,9 +11,15 @@ export class SendGuard {
   constructor(
     private readonly config: Pick<Config, "allowedRecipients" | "maxPerMinute">,
     private readonly now: () => number = Date.now,
+    private readonly suppression?: SuppressionList,
   ) {}
 
   check(to: string): void {
+    if (this.suppression?.has(to)) {
+      throw new Error(
+        `${to} opted out of messages (asked to stop). Sending is blocked to protect the contact and your number's quality rating.`,
+      );
+    }
     const allow = this.config.allowedRecipients;
     if (allow.length > 0 && !allow.includes(to)) {
       throw new Error(
