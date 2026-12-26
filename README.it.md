@@ -67,7 +67,7 @@ Claude → list_templates → send_template(to: +39333..., name: "promemoria", b
 
 3. Per ricevere i messaggi (opzionale) imposta `WHATSAPP_WEBHOOK_PORT`, `WHATSAPP_APP_SECRET` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, esponi la porta con `cloudflared` o `ngrok` e registra `https://<tuo-tunnel>/webhook` nel pannello Meta, iscrivendoti al campo `messages`.
 
-L'elenco completo di strumenti, variabili e diagrammi (sequenza, architettura e finestra di 24 ore) è nel [README in inglese](README.md#tools).
+L'elenco completo di strumenti, variabili e diagrammi (sequenza, architettura e finestra di 24 ore) è nel [README in inglese](README.md#-tools).
 
 ## <img src="docs/assets/anim/how.svg" width="30" align="top"> Come funziona
 

@@ -27,21 +27,21 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 
 ## <img src="docs/assets/anim/book.svg" width="30" align="top"> Contents
 
-- [Why this one](#why-this-one)
-- [How it works](#how-it-works)
-- [Tools](#tools)
-- [Quick start](#quick-start)
-- [Receiving messages (webhook)](#receiving-messages-webhook)
-- [Remote mode & Docker](#remote-mode--docker)
-- [Production-grade by design](#production-grade-by-design)
-- [Resources & prompts](#resources--prompts)
-- [Configuration](#configuration)
-- [The 24-hour rule](#the-24-hour-rule)
-- [Architecture](#architecture)
-- [Example prompts](#example-prompts)
-- [FAQ](#faq)
-- [Roadmap](#roadmap)
-- [Contributing](#contributing)
+- [Why this one](#-why-this-one)
+- [How it works](#-how-it-works)
+- [Tools](#-tools)
+- [Quick start](#-quick-start)
+- [Receiving messages (webhook)](#-receiving-messages-webhook)
+- [Remote mode & Docker](#-remote-mode--docker)
+- [Production-grade by design](#-production-grade-by-design)
+- [Resources & prompts](#-resources--prompts)
+- [Configuration](#-configuration)
+- [The 24-hour rule](#-the-24-hour-rule)
+- [Architecture](#-architecture)
+- [Example prompts](#-example-prompts)
+- [FAQ](#-faq)
+- [Roadmap](#-roadmap)
+- [Contributing](#-contributing)
 
 ## <img src="docs/assets/anim/why.svg" width="30" align="top"> Why this one
 
