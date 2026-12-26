@@ -90,7 +90,7 @@ describe("upload_media only fetches public https URLs", () => {
 
   it("checks every redirect hop", async () => {
     const client = wa(
-      async (u) => (u.includes("cdn") ? new Response(null, { status: 302, headers: { location: "https://inside.example/x" } }) : new Response("x")),
+      async (u) => (new URL(u).hostname === "cdn.example" ? new Response(null, { status: 302, headers: { location: "https://inside.example/x" } }) : new Response("x")),
       { "cdn.example": ["93.184.216.34"], "inside.example": ["192.168.1.10"] },
     );
     await expect(client.uploadMediaFromUrl("https://cdn.example/a.png")).rejects.toThrow(/private/);
@@ -99,7 +99,7 @@ describe("upload_media only fetches public https URLs", () => {
   it("uploads a public file", async () => {
     const urls: string[] = [];
     const client = wa(
-      async (u) => (urls.push(u), u.includes("graph.facebook.com") ? json({ id: "777" }) : new Response("img", { headers: { "content-type": "image/png" } })),
+      async (u) => (urls.push(u), new URL(u).hostname === "graph.facebook.com" ? json({ id: "777" }) : new Response("img", { headers: { "content-type": "image/png" } })),
       { "cdn.example": ["93.184.216.34"] },
     );
     await expect(client.uploadMediaFromUrl("https://cdn.example/a.png")).resolves.toEqual({ id: "777" });
