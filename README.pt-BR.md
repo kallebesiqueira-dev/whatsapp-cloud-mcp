@@ -14,7 +14,7 @@ Servidor [MCP](https://modelcontextprotocol.io) para a **API oficial do WhatsApp
 
 <p align="center"><img src="docs/assets/demo.gif" alt="Demonstração: o agente envia um lembrete pelo WhatsApp, lê a resposta e oferece novos horários" width="900"></p>
 
-<p align="center"><sub>▶️ <a href="docs/assets/demo.mp4">Ver o vídeo em HD (MP4)</a></sub></p>
+<p align="center"><sub>▶️ <a href="docs/assets/demo.mp4">Ver o vídeo em HD (MP4)</a> · 📖 <a href="https://kallebesiqueira-dev.github.io/whatsapp-cloud-mcp/pt/">Documentação</a></sub></p>
 
 ```
 Você: "Manda pra Ana o modelo de lembrete do horário de amanhã às 14h"

@@ -1,0 +1,32 @@
+:root {
+  --vp-c-brand-1: #128c7e;
+  --vp-c-brand-2: #17a589;
+  --vp-c-brand-3: #25d366;
+  --vp-c-brand-soft: rgba(37, 211, 102, 0.14);
+  --vp-home-hero-name-color: transparent;
+  --vp-home-hero-name-background: linear-gradient(120deg, #25d366 20%, #128c7e);
+  --vp-home-hero-image-background-image: radial-gradient(circle, rgba(37, 211, 102, 0.35) 0%, rgba(18, 140, 126, 0.15) 55%, transparent 70%);
+  --vp-home-hero-image-filter: blur(56px);
+}
+.dark {
+  --vp-c-brand-1: #25d366;
+  --vp-c-brand-2: #3ee07c;
+  --vp-c-brand-3: #128c7e;
+}
+.char {
+  height: 56px;
+  vertical-align: middle;
+  margin-right: 6px;
+  display: inline-block;
+}
+.VPFeature .icon img {
+  width: 56px;
+  height: 56px;
+}
+.demo {
+  border-radius: 14px;
+  box-shadow: 0 12px 40px rgba(0, 0, 0, 0.18);
+  margin: 24px auto;
+  display: block;
+  max-width: 100%;
+}

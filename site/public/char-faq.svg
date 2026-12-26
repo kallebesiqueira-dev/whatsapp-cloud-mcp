@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="136" height="152" viewBox="-8 -24 136 152">
+<defs><linearGradient id="g" x1="0" y1="0" x2="0.4" y2="1"><stop offset="0" stop-color="#9c6bff"/><stop offset="1" stop-color="#6a3de8"/></linearGradient>
+<radialGradient id="sh" cx=".5" cy=".5" r=".5"><stop offset="0" stop-color="#000" stop-opacity=".28"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient></defs>
+<style>
+*{transform-box:fill-box}
+.j{transform-origin:50% 100%;animation:j 1.8s cubic-bezier(.3,.7,.4,1) 0.17s infinite}
+@keyframes j{0%{transform:translateY(0) scale(1.1,.9)}10%{transform:translateY(0) scale(1)}35%{transform:translateY(-16px) scale(.96,1.05)}50%{transform:translateY(-18px) rotate(-4deg)}65%{transform:translateY(0) scale(1.08,.92)}75%{transform:translateY(-4px) scale(1)}85%,100%{transform:translateY(0)}}
+.s{transform-origin:50% 50%;animation:s 1.8s cubic-bezier(.3,.7,.4,1) 0.17s infinite}
+@keyframes s{0%,10%,85%,100%{transform:scaleX(1);opacity:1}50%{transform:scaleX(.55);opacity:.45}65%{transform:scaleX(1.05)}}
+.eyes{transform-origin:50% 50%;animation:b 3.6s 0.17s infinite}
+@keyframes b{0%,46%,50%,100%{transform:scaleY(1)}48%{transform:scaleY(.1)}}
+.look{animation:l 3.6s ease-in-out infinite}@keyframes l{0%,30%,100%{transform:translateX(0)}40%,70%{transform:translateX(-2px)}}
+.al{transform-origin:100% 50%;animation:w 1.8s ease-in-out 0.17s infinite}.ar{transform-origin:0% 50%;animation:w2 1.8s ease-in-out 0.17s infinite}
+@keyframes w{0%,100%{transform:rotate(10deg)}40%,55%{transform:rotate(-40deg)}}@keyframes w2{0%,100%{transform:rotate(-10deg)}40%,55%{transform:rotate(40deg)}}
+.spin{transform-origin:50% 50%;animation:r 6s linear infinite}@keyframes r{to{transform:rotate(360deg)}}
+.hand{transform-origin:50% 100%;animation:r 4s linear infinite}
+.flame{transform-origin:50% 0%;animation:f .25s ease-in-out infinite alternate}@keyframes f{to{transform:scaleY(1.35)}}
+.glow{animation:g 1.2s ease-in-out infinite alternate}@keyframes g{from{opacity:.35}to{opacity:1}}
+.bob{animation:bo 1.2s ease-in-out infinite alternate}@keyframes bo{to{transform:translateY(-4px)}}
+.dots circle{animation:g .6s ease-in-out infinite alternate}.dots circle+circle{animation-delay:.3s}
+.blink2{animation:g .5s steps(2) infinite}
+</style>
+<ellipse class="s" cx="60" cy="118" rx="30" ry="6" fill="url(#sh)"/>
+<g class="j">
+<ellipse cx="46" cy="106" rx="10" ry="6" fill="#1b1f24"/><ellipse cx="74" cy="106" rx="10" ry="6" fill="#1b1f24"/>
+<g class="al"><path d="M22 66 Q10 60 6 50" stroke="#6a3de8" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="6" cy="49" r="5.5" fill="#9c6bff" stroke="#6a3de8" stroke-width="2"/></g>
+<g class="ar"><path d="M98 66 Q110 60 114 50" stroke="#6a3de8" stroke-width="7" fill="none" stroke-linecap="round"/><circle cx="114" cy="49" r="5.5" fill="#9c6bff" stroke="#6a3de8" stroke-width="2"/></g>
+<path d="M34 40 C34 20 52 12 64 12 C82 12 92 24 92 38 C92 54 74 58 70 70 V76 H50 V68 C50 50 72 48 72 38 C72 32 68 28 62 28 C56 28 52 32 52 40Z" fill="url(#g)" stroke="#5a32c8" stroke-width="3" stroke-linejoin="round"/><circle cx="60" cy="92" r="11" fill="url(#g)" stroke="#5a32c8" stroke-width="3"/>
+<g class="eyes"><ellipse cx="51" cy="38" rx="7" ry="8.5" fill="#fff"/><ellipse cx="69" cy="38" rx="7" ry="8.5" fill="#fff"/>
+<g class="look"><circle cx="52" cy="39" r="4.6" fill="#1b1f24"/><circle cx="70" cy="39" r="4.6" fill="#1b1f24"/>
+<circle cx="53.6" cy="36.6" r="1.7" fill="#fff"/><circle cx="71.6" cy="36.6" r="1.7" fill="#fff"/></g></g>
+<ellipse cx="44" cy="48" rx="5" ry="3" fill="#ff6b8a" opacity=".55"/><ellipse cx="76" cy="48" rx="5" ry="3" fill="#ff6b8a" opacity=".55"/>
+<path d="M54 48 Q60 55 66 48" fill="#7a2230" stroke="#1b1f24" stroke-width="2" stroke-linejoin="round"/>
+
+</g></svg>

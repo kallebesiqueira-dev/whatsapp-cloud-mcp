@@ -19,7 +19,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 
 <img src="docs/assets/demo.gif" alt="Demo: an AI agent sends a WhatsApp reminder template, reads the reply and offers new slots with a list menu" width="900">
 
-<sub>▶️ <a href="docs/assets/demo.mp4">Watch the demo in HD (MP4)</a></sub>
+<sub>▶️ <a href="docs/assets/demo.mp4">Watch the demo in HD (MP4)</a> · 📖 <a href="https://kallebesiqueira-dev.github.io/whatsapp-cloud-mcp/">Documentation</a></sub>
 
 </div>
 
