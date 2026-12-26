@@ -1,0 +1,108 @@
+<div align="center">
+
+<img src="docs/assets/anim/header.svg" alt="whatsapp-cloud-mcp" width="900">
+
+<img src="docs/assets/anim/typing-it.svg" alt="" width="760">
+
+<sub>🇺🇸 <a href="README.md">English</a> · 🇧🇷 <a href="README.pt-BR.md">Português</a> · 🇮🇹 <a href="README.it.md">Italiano</a></sub>
+
+**Dai a Claude, Cursor e a qualsiasi agente IA compatibile con MCP un vero numero WhatsApp Business.**
+
+</div>
+
+Server [MCP](https://modelcontextprotocol.io) per l'**API ufficiale di WhatsApp Business (Cloud API di Meta)**. Il tuo agente invia messaggi, modelli (template), media, pulsanti e liste, legge i messaggi ricevuti e gestisce i modelli. Nessuna automazione non ufficiale di WhatsApp Web: il tuo numero non rischia il blocco.
+
+<p align="center"><img src="docs/assets/demo.gif" alt="Demo: l'agente invia un promemoria su WhatsApp, legge la risposta e propone nuovi orari" width="900"></p>
+
+<p align="center"><sub>▶️ <a href="docs/assets/demo.mp4">Guarda il video in HD (MP4)</a></sub></p>
+
+```
+Tu: "Manda ad Anna il promemoria per l'appuntamento di domani alle 14"
+Claude → list_templates → send_template(to: +39333..., name: "promemoria", body_params: ["Anna", "domani 14:00"])
+✅ Inviato (wamid.HBgM...)
+```
+
+## <img src="docs/assets/anim/why.svg" width="30" align="top"> Perché questo
+
+- **Solo API ufficiale.** Usa la Cloud API di Meta, non una sessione tramite QR code.
+- **Pensato per gli agenti.** Le descrizioni insegnano al modello la regola delle 24 ore, gli errori tornano con suggerimenti chiari (per esempio *"131047: usa un modello"*) e la casella in arrivo dice se puoi ancora rispondere liberamente.
+- **Protezioni integrate:**
+  - elenco dei numeri consentiti;
+  - limite di invii al minuto;
+  - modalità di prova (dry run);
+  - verifica della firma del webhook.
+
+  Un agente in loop non può fare spam né rovinare la qualità del tuo numero.
+- **Bidirezionale.** Il webhook opzionale riceve i messaggi e gli stati di consegna.
+- **Pronto per la produzione:**
+  - disiscrizione automatica quando il cliente risponde STOP, BASTA o DISISCRIVIMI (in 6 lingue);
+  - nessun messaggio doppio quando l'agente riprova;
+  - convalida del modello prima dell'invio;
+  - nuovi tentativi con attesa crescente quando Meta limita;
+  - registro di audit;
+  - modalità remota via HTTP con token e immagine Docker.
+- **Zero infrastruttura.** Si avvia con `npx`.
+
+## <img src="docs/assets/anim/rocket.svg" width="30" align="top"> Per iniziare
+
+1. Su [Meta for Developers](https://developers.facebook.com/apps) crea un'app di tipo **Business** e aggiungi il prodotto **WhatsApp**. In **WhatsApp > Configurazione API** trovi l'*ID del numero*, l'*ID dell'account WhatsApp Business* e il *token di accesso*. Per la produzione genera un token permanente con un Utente di sistema.
+2. Configuralo nel tuo client MCP:
+
+```json
+{
+  "mcpServers": {
+    "whatsapp": {
+      "command": "npx",
+      "args": ["-y", "github:kallebesiqueira-dev/whatsapp-cloud-mcp"],
+      "env": {
+        "WHATSAPP_ACCESS_TOKEN": "EAAG...",
+        "WHATSAPP_PHONE_NUMBER_ID": "1234567890",
+        "WHATSAPP_BUSINESS_ACCOUNT_ID": "9876543210",
+        "WHATSAPP_ALLOWED_RECIPIENTS": "+393330000000"
+      }
+    }
+  }
+}
+```
+
+3. Per ricevere i messaggi (opzionale) imposta `WHATSAPP_WEBHOOK_PORT`, `WHATSAPP_APP_SECRET` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, esponi la porta con `cloudflared` o `ngrok` e registra `https://<tuo-tunnel>/webhook` nel pannello Meta, iscrivendoti al campo `messages`.
+
+L'elenco completo di strumenti, variabili e diagrammi (sequenza, architettura e finestra di 24 ore) è nel [README in inglese](README.md#-tools).
+
+## <img src="docs/assets/anim/how.svg" width="30" align="top"> Come funziona
+
+<p align="center"><img src="docs/assets/architecture.gif" alt="Architettura animata: la richiesta passa dall'agente, dalle protezioni e da Meta fino al cliente e torna tramite il webhook firmato; uno STOP blocca il numero" width="960"><br><sub>▶️ <a href="docs/assets/architecture.mp4">Guarda l'animazione in HD (MP4)</a></sub></p>
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor T as Tu
+    participant A as Agente IA
+    participant M as whatsapp-cloud-mcp
+    participant G as API di Meta
+    participant C as WhatsApp del cliente
+    T->>A: "Manda il promemoria ad Anna"
+    A->>M: send_template(...)
+    M->>M: numeri consentiti + limite al minuto
+    M->>G: POST /messages
+    G->>C: Messaggio consegnato
+    C-->>G: Risposta di Anna
+    G->>M: Webhook firmato
+    A->>M: get_messages()
+    M-->>A: risposta + finestra di 24 ore aperta
+```
+
+## <img src="docs/assets/anim/clock.svg" width="30" align="top"> La regola delle 24 ore
+
+L'azienda può inviare messaggi **liberi** (testo, media, pulsanti, liste) solo entro **24 ore dall'ultimo messaggio del cliente**. Fuori da questa finestra, o per iniziare una conversazione, serve un **modello approvato**.
+
+## <img src="docs/assets/anim/scale.svg" width="30" align="top"> Usalo con responsabilità
+
+Scrivi solo a chi ha accettato di ricevere i tuoi messaggi. WhatsApp controlla la qualità del numero, e le segnalazioni di spam portano a limitazioni o al blocco.
+
+## <img src="docs/assets/anim/star.svg" width="30" align="top"> Licenza
+
+MIT © [Kallebe Gallo](https://github.com/kallebesiqueira-dev)
+
+<p align="center"><img src="docs/assets/anim/divider.svg" width="900" alt=""></p>
+<p align="center"><img src="docs/assets/anim/footer.svg" width="900" alt=""></p>

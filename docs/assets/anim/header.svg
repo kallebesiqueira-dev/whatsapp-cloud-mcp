@@ -1,0 +1,31 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="900" height="250" viewBox="0 0 900 250">
+<style>
+.b{animation:float 4s ease-in-out infinite}
+@keyframes float{0%,100%{transform:translateY(0)}50%{transform:translateY(-9px)}}
+.w1{animation:wave 9s linear infinite} .w2{animation:wave 6s linear infinite reverse}
+@keyframes wave{from{transform:translateX(0)}to{transform:translateX(-900px)}}
+.t{animation:in 1.2s ease-out both} .s{animation:in 1.2s .5s ease-out both}
+@keyframes in{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}}
+.logo{transform-origin:450px 70px;animation:pulse 2.4s ease-in-out infinite}
+@keyframes pulse{0%,100%{transform:scale(1)}50%{transform:scale(1.08)}}
+</style>
+<defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#25D366"/><stop offset="1" stop-color="#128C7E"/></linearGradient>
+<linearGradient id="bg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#0b141a"/><stop offset="1" stop-color="#111b21"/></linearGradient></defs>
+<rect width="900" height="250" rx="18" fill="url(#bg)"/>
+<g class="logo"><circle cx="450" cy="70" r="30" fill="url(#g)"/>
+<path d="M437 84l3-10a15 15 0 1 1 6 6z" fill="none" stroke="#fff" stroke-width="3" stroke-linejoin="round"/>
+<path d="M444 64q1 6 8 10" fill="none" stroke="#fff" stroke-width="3" stroke-linecap="round"/></g>
+<text class="t" x="450" y="138" text-anchor="middle" fill="#e9edef" font-size="38" font-weight="700" style="font-family:'Segoe UI',Helvetica,Arial,sans-serif">whatsapp-cloud-mcp</text>
+<text class="s" x="450" y="168" text-anchor="middle" fill="#8696a0" font-size="16" style="font-family:'Segoe UI',Helvetica,Arial,sans-serif">Official WhatsApp Business Cloud API · for Claude, Cursor &amp; any MCP agent</text>
+<g class="b" style="animation-delay:0.0s"><g transform="translate(73.4,38)">
+<rect width="63" height="30" rx="15" fill="#1f2c34" stroke="#25D366" stroke-opacity=".55"/>
+<text x="32" y="20" text-anchor="middle" fill="#d1f7dd" font-size="13" style="font-family:'Segoe UI',Helvetica,Arial,sans-serif">Olá! 👋</text></g></g><g class="b" style="animation-delay:1.2s"><g transform="translate(738.8,38)">
+<rect width="112" height="30" rx="15" fill="#1f2c34" stroke="#25D366" stroke-opacity=".55"/>
+<text x="56" y="20" text-anchor="middle" fill="#d1f7dd" font-size="13" style="font-family:'Segoe UI',Helvetica,Arial,sans-serif">✓✓ Delivered</text></g></g><g class="b" style="animation-delay:2.1s"><g transform="translate(48.30000000000001,112)">
+<rect width="153" height="30" rx="15" fill="#1f2c34" stroke="#25D366" stroke-opacity=".55"/>
+<text x="77" y="20" text-anchor="middle" fill="#d1f7dd" font-size="13" style="font-family:'Segoe UI',Helvetica,Arial,sans-serif">📅 Tomorrow 14:00?</text></g></g><g class="b" style="animation-delay:0.6s"><g transform="translate(710.6,112)">
+<rect width="129" height="30" rx="15" fill="#1f2c34" stroke="#25D366" stroke-opacity=".55"/>
+<text x="64" y="20" text-anchor="middle" fill="#d1f7dd" font-size="13" style="font-family:'Segoe UI',Helvetica,Arial,sans-serif">STOP → opt-out</text></g></g>
+<g opacity=".9"><g class="w1"><path d="M0 222 Q112 202 225 222 T450 222 T675 222 T900 222 T1125 222 T1350 222 T1575 222 T1800 222 V250 H0Z" fill="#128C7E" opacity=".55"/></g>
+<g class="w2"><path d="M0 232 Q112 248 225 232 T450 232 T675 232 T900 232 T1125 232 T1350 232 T1575 232 T1800 232 V250 H0Z" fill="#25D366" opacity=".6"/></g></g>
+</svg>
