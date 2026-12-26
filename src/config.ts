@@ -1,0 +1,72 @@
+export interface Config {
+  accessToken: string;
+  phoneNumberId: string;
+  wabaId: string | null;
+  graphVersion: string;
+  /** Digits-only E.164 numbers the server may message. Empty = any number. */
+  allowedRecipients: string[];
+  /** When true, send tools validate and return the payload without calling Meta. */
+  dryRun: boolean;
+  /** Max outgoing messages per minute (0 = no limit). */
+  maxPerMinute: number;
+  webhook: {
+    port: number | null;
+    host: string;
+    verifyToken: string | null;
+    appSecret: string | null;
+    path: string;
+  };
+  /** Where received messages are persisted (JSON lines). null = memory only. */
+  inboxFile: string | null;
+}
+
+function bool(value: string | undefined): boolean {
+  return value != null && ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
+}
+
+function int(value: string | undefined, fallback: number): number {
+  const parsed = Number.parseInt(value ?? "", 10);
+  return Number.isFinite(parsed) && parsed >= 0 ? parsed : fallback;
+}
+
+function opt(value: string | undefined): string | null {
+  const trimmed = value?.trim();
+  return trimmed ? trimmed : null;
+}
+
+export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+  const accessToken = opt(env.WHATSAPP_ACCESS_TOKEN);
+  const phoneNumberId = opt(env.WHATSAPP_PHONE_NUMBER_ID);
+  const missing = [
+    !accessToken && "WHATSAPP_ACCESS_TOKEN",
+    !phoneNumberId && "WHATSAPP_PHONE_NUMBER_ID",
+  ].filter(Boolean);
+  if (missing.length) {
+    throw new Error(
+      `Missing required environment variable(s): ${missing.join(", ")}. ` +
+        "See https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp#configuration",
+    );
+  }
+
+  const webhookPort = opt(env.WHATSAPP_WEBHOOK_PORT);
+  return {
+    accessToken: accessToken!,
+    phoneNumberId: phoneNumberId!,
+    wabaId: opt(env.WHATSAPP_BUSINESS_ACCOUNT_ID),
+    graphVersion: opt(env.WHATSAPP_GRAPH_VERSION) ?? "v23.0",
+    allowedRecipients: (env.WHATSAPP_ALLOWED_RECIPIENTS ?? "")
+      .split(",")
+      .map((value) => value.replace(/\D/g, ""))
+      .filter(Boolean),
+    dryRun: bool(env.WHATSAPP_DRY_RUN),
+    maxPerMinute: int(env.WHATSAPP_MAX_PER_MINUTE, 20),
+    webhook: {
+      port: webhookPort ? int(webhookPort, 0) || null : null,
+      host: opt(env.WHATSAPP_WEBHOOK_HOST) ?? "127.0.0.1",
+      verifyToken: opt(env.WHATSAPP_WEBHOOK_VERIFY_TOKEN),
+      appSecret: opt(env.WHATSAPP_APP_SECRET),
+      path: opt(env.WHATSAPP_WEBHOOK_PATH) ?? "/webhook",
+    },
+    inboxFile: opt(env.WHATSAPP_INBOX_FILE),
+  };
+}

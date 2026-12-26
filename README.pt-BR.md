@@ -1,0 +1,65 @@
+# whatsapp-cloud-mcp
+
+**Dê ao Claude, ao Cursor e a qualquer agente de IA compatível com MCP um número de WhatsApp de verdade.**
+
+Servidor [MCP](https://modelcontextprotocol.io) para a **API oficial do WhatsApp Business (Cloud API, da Meta)**. Seu agente envia mensagens, modelos (templates), mídia, botões e listas, lê as mensagens recebidas e gerencia os modelos. Nada de automação não oficial do WhatsApp Web, então seu número não corre risco de banimento.
+
+🇺🇸 [Read in English](README.md)
+
+```
+Você: "Manda pra Ana o modelo de lembrete do horário de amanhã às 14h"
+Claude → list_templates → send_template(to: +5575..., name: "lembrete", body_params: ["Ana", "amanhã 14h"])
+✅ Enviado (wamid.HBgM...)
+```
+
+## Diferenciais
+
+- **Só API oficial.** Usa a Cloud API da Meta, não sessão por QR code.
+- **Feito para agentes.** As descrições ensinam ao modelo a regra das 24 horas, os erros voltam com dicas claras (por exemplo, *"131047: use um modelo"*) e a caixa de entrada diz se ainda dá para responder livremente.
+- **Travas de segurança:**
+  - lista de números permitidos;
+  - limite de envios por minuto;
+  - modo de teste (dry run);
+  - verificação da assinatura do webhook.
+
+  Um agente em loop não consegue mandar spam nem derrubar a qualidade do seu número.
+- **Mão dupla.** O webhook opcional recebe as mensagens e os status de entrega.
+- **Zero infraestrutura.** Roda com `npx`.
+
+## Como começar
+
+1. Em [Meta for Developers](https://developers.facebook.com/apps), crie um app do tipo **Business** e adicione o produto **WhatsApp**. Em **WhatsApp > Configuração da API** você encontra o *ID do número*, o *ID da conta do WhatsApp Business* e o *token de acesso*. Para produção, gere um token permanente com um Usuário do Sistema.
+2. Configure no seu cliente MCP:
+
+```json
+{
+  "mcpServers": {
+    "whatsapp": {
+      "command": "npx",
+      "args": ["-y", "github:kallebesiqueira-dev/whatsapp-cloud-mcp"],
+      "env": {
+        "WHATSAPP_ACCESS_TOKEN": "EAAG...",
+        "WHATSAPP_PHONE_NUMBER_ID": "1234567890",
+        "WHATSAPP_BUSINESS_ACCOUNT_ID": "9876543210",
+        "WHATSAPP_ALLOWED_RECIPIENTS": "+5575999990000"
+      }
+    }
+  }
+}
+```
+
+3. Para receber mensagens (opcional), defina `WHATSAPP_WEBHOOK_PORT`, `WHATSAPP_APP_SECRET` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, exponha a porta com `cloudflared` ou `ngrok` e cadastre `https://<seu-tunel>/webhook` no painel da Meta, assinando o campo `messages`.
+
+A lista completa de ferramentas e variáveis está no [README em inglês](README.md#tools).
+
+## A regra das 24 horas
+
+A empresa só pode mandar mensagens **livres** (texto, mídia, botões, listas) até **24 horas depois da última mensagem do cliente**. Fora dessa janela, ou para iniciar uma conversa, é obrigatório usar um **modelo aprovado**.
+
+## Use com responsabilidade
+
+Só mande mensagens para quem aceitou receber. O WhatsApp acompanha a qualidade do número, e denúncias de spam levam a limitação ou bloqueio.
+
+## Licença
+
+MIT © [Kallebe Gallo](https://github.com/kallebesiqueira-dev)
