@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.3.1 · 2026-12-26
 
 - **npm package name:** the package is published as `@kallebegallo/whatsapp-cloud-mcp`. The unscoped name `whatsapp-cloud-mcp` on npm belongs to another project, so `server.json` no longer points the MCP Registry at it. The command stays `whatsapp-cloud-mcp`, and `npx -y github:kallebesiqueira-dev/whatsapp-cloud-mcp` keeps working.
 - **Release checks:** the release workflow stops before publishing when the tag, `package.json` and `server.json` disagree on the version.

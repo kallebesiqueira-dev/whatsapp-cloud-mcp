@@ -14,7 +14,7 @@ import { registerTools, type ToolContext } from "./tools.js";
 import { createWebhookHandler, readBody, startWebhookServer } from "./webhook.js";
 import { createWhatsApp } from "./whatsapp.js";
 
-export const VERSION = "0.3.0";
+export const VERSION = "0.3.1";
 
 // stdout is reserved for the MCP protocol: log to stderr only.
 const log = (msg: string) => process.stderr.write(`[whatsapp-cloud-mcp] ${msg}\n`);
