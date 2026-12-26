@@ -4,7 +4,9 @@
 
 Servidor [MCP](https://modelcontextprotocol.io) para a **API oficial do WhatsApp Business (Cloud API, da Meta)**. Seu agente envia mensagens, modelos (templates), mídia, botões e listas, lê as mensagens recebidas e gerencia os modelos. Nada de automação não oficial do WhatsApp Web, então seu número não corre risco de banimento.
 
-🇺🇸 [Read in English](README.md)
+<p align="center"><img src="docs/assets/demo.gif" alt="Demonstração: o agente envia um lembrete pelo WhatsApp, lê a resposta e oferece novos horários" width="900"></p>
+
+<p align="center"><sub>▶️ <a href="docs/assets/demo.mp4">Ver o vídeo em HD (MP4)</a> · 🇺🇸 <a href="README.md">Read in English</a></sub></p>
 
 ```
 Você: "Manda pra Ana o modelo de lembrete do horário de amanhã às 14h"
@@ -50,7 +52,28 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 
 3. Para receber mensagens (opcional), defina `WHATSAPP_WEBHOOK_PORT`, `WHATSAPP_APP_SECRET` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, exponha a porta com `cloudflared` ou `ngrok` e cadastre `https://<seu-tunel>/webhook` no painel da Meta, assinando o campo `messages`.
 
-A lista completa de ferramentas e variáveis está no [README em inglês](README.md#tools).
+A lista completa de ferramentas, variáveis e diagramas (sequência, arquitetura e janela de 24h) está no [README em inglês](README.md#tools).
+
+## Como funciona
+
+```mermaid
+sequenceDiagram
+    autonumber
+    actor V as Você
+    participant A as Agente de IA
+    participant M as whatsapp-cloud-mcp
+    participant G as API da Meta
+    participant C as WhatsApp do cliente
+    V->>A: "Manda o lembrete pra Ana"
+    A->>M: send_template(...)
+    M->>M: lista de permitidos + limite por minuto
+    M->>G: POST /messages
+    G->>C: Mensagem entregue
+    C-->>G: Resposta da Ana
+    G->>M: Webhook assinado
+    A->>M: get_messages()
+    M-->>A: resposta + janela de 24h aberta
+```
 
 ## A regra das 24 horas
 
