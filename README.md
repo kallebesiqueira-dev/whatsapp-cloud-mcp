@@ -70,6 +70,14 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 
 ## How it works
 
+<p align="center">
+  <img src="docs/assets/architecture.gif" alt="Animated architecture: a request flows from you to the AI agent, through the guardrail pipeline (opt-out, allowlist, rate limit, template validation, idempotency, retry) to Meta and the customer, then back through the signed webhook; a STOP reply opts the number out and blocks further sends" width="960">
+  <br><sub>▶️ <a href="docs/assets/architecture.mp4">Watch the architecture animation in HD (MP4)</a></sub>
+</p>
+
+<details>
+<summary><b>Sequence diagram (UML)</b></summary>
+
 ```mermaid
 sequenceDiagram
     autonumber
@@ -97,6 +105,8 @@ sequenceDiagram
     M->>G: POST /{phone_id}/messages
     G->>C: Interactive list
 ```
+
+</details>
 
 ## Tools
 

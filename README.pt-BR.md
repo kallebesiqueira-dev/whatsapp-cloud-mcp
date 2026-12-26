@@ -63,6 +63,8 @@ A lista completa de ferramentas, variáveis e diagramas (sequência, arquitetura
 
 ## Como funciona
 
+<p align="center"><img src="docs/assets/architecture.gif" alt="Arquitetura animada: o pedido passa pelo agente, pelas travas de segurança, pela Meta até o cliente e volta pelo webhook assinado; um STOP bloqueia o número" width="960"><br><sub>▶️ <a href="docs/assets/architecture.mp4">Ver a animação em HD (MP4)</a></sub></p>
+
 ```mermaid
 sequenceDiagram
     autonumber
