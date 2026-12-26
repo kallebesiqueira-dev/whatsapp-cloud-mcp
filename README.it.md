@@ -37,6 +37,8 @@ Claude → list_templates → send_template(to: +39333..., name: "promemoria", b
 - **Pronto per la produzione:**
   - disiscrizione automatica quando il cliente risponde STOP, BASTA o DISISCRIVIMI (in 6 lingue);
   - nessun messaggio doppio quando l'agente riprova;
+  - chiave di idempotenza opzionale (`idempotency_key`): la stessa chiave parte al massimo una volta, anche dopo nuovi tentativi o un riavvio;
+  - un invio senza risposta da Meta diventa "consegna incerta": il server non lo ripete da solo e blocca il reinvio identico finché qualcuno non controlla;
   - convalida del modello prima dell'invio;
   - nuovi tentativi con attesa crescente quando Meta limita;
   - registro di audit;
@@ -95,6 +97,8 @@ sequenceDiagram
 ## <img src="docs/assets/characters/clock.svg" height="64" align="absmiddle" alt=""> La regola delle 24 ore
 
 L'azienda può inviare messaggi **liberi** (testo, media, pulsanti, liste) solo entro **24 ore dall'ultimo messaggio del cliente**. Fuori da questa finestra, o per iniziare una conversazione, serve un **modello approvato**.
+
+Fuori dalla finestra il server **non passa a un modello da solo**: restituisce l'errore 131047 con il suggerimento, e l'agente (e chi approva) sceglie il modello. Quale modello, lingua e valori usare, e se un modello di marketing (a pagamento) è opportuno, è una decisione di business.
 
 ## <img src="docs/assets/characters/responsibly.svg" height="64" align="absmiddle" alt=""> Usalo con responsabilità
 
