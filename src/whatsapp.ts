@@ -250,9 +250,10 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
   }
 
   function uncertainBlock(to: string, at: number): UncertainDeliveryError {
-    const minutes = Math.max(1, Math.round((now() - at) / 60_000));
+    const minutes = Math.round((now() - at) / 60_000);
+    const when = minutes < 1 ? "moments ago" : `about ${minutes} min ago`;
     return new UncertainDeliveryError(
-      `Not sent: the same message to ${to} timed out about ${minutes} min ago and may already have been delivered. ` +
+      `Not sent: the same message to ${to} timed out ${when} and may already have been delivered. ` +
         `Check get_messages / get_message_status first. To send it again anyway, repeat the call with confirm_resend: true.`,
     );
   }
