@@ -13,8 +13,12 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
         with:
-          node-version: 22
+          node-version: 24
           registry-url: https://registry.npmjs.org
+      # Trusted publishing (OIDC) needs npm 11.5.1 or newer. Once the package
+      # has a trusted publisher on npmjs.com, npm uses OIDC and NPM_TOKEN is
+      # only a fallback that can be deleted.
+      - run: npm install -g npm@latest
       - name: Tag, package.json and server.json agree on the version
         run: |
           tag="${GITHUB_REF_NAME#v}"

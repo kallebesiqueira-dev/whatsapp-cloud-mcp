@@ -11,6 +11,7 @@
 An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Code and any MCP-compatible agent send templates, media, buttons and list menus, read replies and manage templates. It uses no WhatsApp Web hacks, so your number isn't at risk of a ban.
 
 [![CI](https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp/actions/workflows/ci.yml/badge.svg)](https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp/actions/workflows/ci.yml)
+[![npm](https://img.shields.io/npm/v/@kallebegallo/whatsapp-cloud-mcp?logo=npm&color=cb3837)](https://www.npmjs.com/package/@kallebegallo/whatsapp-cloud-mcp)
 [![License: MIT](https://img.shields.io/badge/license-MIT-green.svg)](LICENSE)
 ![Node](https://img.shields.io/badge/node-%E2%89%A520-339933?logo=node.js&logoColor=white)
 ![TypeScript](https://img.shields.io/badge/TypeScript-strict-3178C6?logo=typescript&logoColor=white)
@@ -70,7 +71,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 - **Auditable.** An append-only JSONL audit trail records every send, block and opt-out, without storing message bodies.
 - **Full MCP surface.** 20 tools with annotations and structured output, 3 resources and 3 prompts, over stdio or Streamable HTTP.
 - **Two-way.** An optional inbox receives messages and statuses, so the agent knows who replied and whether it may still answer freely.
-- **Small and tested.** Strict TypeScript with two runtime dependencies (`@modelcontextprotocol/sdk`, `zod`). 31 tests with coverage thresholds, CI on Node 20/22/24, CodeQL and a Docker smoke test.
+- **Small and tested.** Strict TypeScript with two runtime dependencies (`@modelcontextprotocol/sdk`, `zod`). 53 tests with coverage thresholds, CI on Node 20/22/24, CodeQL and a Docker smoke test.
 
 ## <img src="docs/assets/characters/how.svg" height="64" align="absmiddle" alt=""> How it works
 
@@ -154,7 +155,7 @@ sequenceDiagram
   "mcpServers": {
     "whatsapp": {
       "command": "npx",
-      "args": ["-y", "github:kallebesiqueira-dev/whatsapp-cloud-mcp"],
+      "args": ["-y", "@kallebegallo/whatsapp-cloud-mcp"],
       "env": {
         "WHATSAPP_ACCESS_TOKEN": "EAAG...",
         "WHATSAPP_PHONE_NUMBER_ID": "1234567890",
@@ -175,7 +176,7 @@ claude mcp add whatsapp \
   -e WHATSAPP_ACCESS_TOKEN=EAAG... \
   -e WHATSAPP_PHONE_NUMBER_ID=1234567890 \
   -e WHATSAPP_BUSINESS_ACCOUNT_ID=9876543210 \
-  -- npx -y github:kallebesiqueira-dev/whatsapp-cloud-mcp
+  -- npx -y @kallebegallo/whatsapp-cloud-mcp
 ```
 </details>
 
@@ -194,7 +195,7 @@ Use the same JSON as Claude Desktop.
     "whatsapp": {
       "type": "stdio",
       "command": "npx",
-      "args": ["-y", "github:kallebesiqueira-dev/whatsapp-cloud-mcp"],
+      "args": ["-y", "@kallebegallo/whatsapp-cloud-mcp"],
       "env": { "WHATSAPP_ACCESS_TOKEN": "EAAG...", "WHATSAPP_PHONE_NUMBER_ID": "1234567890" }
     }
   }
@@ -525,7 +526,7 @@ PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). For security issues, se
 
 ```bash
 npm install
-npm test         # 31 tests, no network
+npm test         # 53 tests, no network
 npm run test:coverage
 npm run build
 WHATSAPP_ACCESS_TOKEN=x WHATSAPP_PHONE_NUMBER_ID=1 WHATSAPP_DRY_RUN=1 \

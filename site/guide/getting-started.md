@@ -21,7 +21,7 @@ The quickest path is Claude Desktop. Open `claude_desktop_config.json` and add:
   "mcpServers": {
     "whatsapp": {
       "command": "npx",
-      "args": ["-y", "github:kallebesiqueira-dev/whatsapp-cloud-mcp"],
+      "args": ["-y", "@kallebegallo/whatsapp-cloud-mcp"],
       "env": {
         "WHATSAPP_ACCESS_TOKEN": "EAAG...",
         "WHATSAPP_PHONE_NUMBER_ID": "1234567890",
