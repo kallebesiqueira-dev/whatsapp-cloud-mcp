@@ -21,7 +21,7 @@ MCP_HTTP_HOST=127.0.0.1                       # default; use 0.0.0.0 only behind
 |---|---|
 | `POST /mcp` | MCP over Streamable HTTP (stateless), `Authorization: Bearer <token>` |
 | `GET/POST /webhook` | Meta webhook, when `WHATSAPP_APP_SECRET` is set |
-| `GET /healthz` | Liveness check: `{"ok":true,"version":"0.3.0"}` |
+| `GET /healthz` | Liveness check: `{"ok":true,"version":"0.3.1"}` |
 
 Every request is independent (stateless mode), so the server can sit behind a load balancer or restart at any time. The webhook stays on the same port, so a single tunnel or reverse proxy covers both.
 
