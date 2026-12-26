@@ -4,6 +4,7 @@
 
 - **Install from npm:** the READMEs and the docs site now use `npx -y @kallebegallo/whatsapp-cloud-mcp`, with an npm badge.
 - **npm trusted publishing:** the release job runs npm 11 on Node 24, so once the package has a trusted publisher on npmjs.com it publishes over OIDC and `NPM_TOKEN` can be deleted.
+- The release job no longer fails when the GitHub release already exists.
 - **MCP Registry:** a new workflow publishes `server.json` to the official registry on every `v*` tag (and on demand), after the npm version is public. `server.json` uses the 2025-12-11 schema and a description within the registry's 100-character limit.
 
 ## 0.3.1 · 2026-12-26
