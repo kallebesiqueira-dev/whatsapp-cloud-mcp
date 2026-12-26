@@ -273,7 +273,12 @@ Every send goes through the same pipeline, so the rules hold no matter which too
 ```mermaid
 flowchart TD
     A[Tool call from agent] --> B[Normalize to E.164]
-    B --> C{Opted out?<br/>STOP / PARAR / SAIR}
+    B --> K1{idempotency_key<br/>already used?}
+    K1 -- "sent" --> Y0[Return first result · no second message]
+    K1 -- "uncertain" --> X0[Refused until confirm_resend]
+    K1 -- "new / none" --> U{Same message timed out<br/>in the last 15 min?}
+    U -- yes --> X0
+    U -- no --> C{Opted out?<br/>STOP / PARAR / SAIR}
     C -- yes --> X1[Blocked · audited]
     C -- no --> D{In allowlist?}
     D -- no --> X2[Blocked · audited]
@@ -290,7 +295,7 @@ flowchart TD
     I -- no --> J[POST to Graph API]
     J -- "429 / throttled" --> K[Backoff + jitter,<br/>honor Retry-After] --> J
     J -- ok --> Y3[wamid · audited]
-    J -- "timeout / 5xx" --> Y5[Error, not retried:<br/>may already be delivered]
+    J -- "timeout / 5xx" --> Y5["Delivery uncertain" · not retried ·<br/>identical resend blocked]
     J -- business error --> Y4[Error + human hint<br/>e.g. 131047 → use a template]
 ```
 
@@ -370,6 +375,10 @@ stateDiagram-v2
         (free-form fails with 131047)
     end note
 ```
+
+**Outside the window the server doesn't switch to a template on its own.** It returns Meta's 131047 with a hint, and the agent (and the person approving) picks the template: which one, in which language, with which values, and whether a paid **marketing** template is appropriate is a business decision. With the webhook on, every free-form send to a contact whose window is closed also comes back with a warning. It isn't refused up front, because the inbox only knows messages received since the server started.
+
+**Who owns the idempotency key?** Both. The server fingerprints every message (SHA-256 of recipient, type and content, 60 s) so an agent repeating itself or firing two identical calls at once sends one message. On top of that, callers can pass their own `idempotency_key` (an order or task id): that message is sent at most once for 24 h, across retries and restarts. Details in the [guardrails guide](https://kallebesiqueira-dev.github.io/whatsapp-cloud-mcp/guide/guardrails#no-double-messages).
 
 ## <img src="docs/assets/characters/arch.svg" height="64" align="absmiddle" alt=""> Architecture
 

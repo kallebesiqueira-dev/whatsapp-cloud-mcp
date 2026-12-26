@@ -37,6 +37,8 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 - **Nível produção:**
   - descadastro automático quando o cliente responde STOP, PARAR ou SAIR (em 6 idiomas);
   - nada de mensagem duplicada quando o agente tenta de novo;
+  - chave de idempotência opcional (`idempotency_key`): a mesma chave sai no máximo uma vez, mesmo com novas tentativas ou reinício;
+  - envio sem resposta da Meta vira "entrega incerta": o servidor não reenvia sozinho e bloqueia o reenvio igual até alguém conferir;
   - validação do template antes de enviar;
   - novas tentativas com espera crescente quando a Meta limita;
   - log de auditoria;
@@ -95,6 +97,8 @@ sequenceDiagram
 ## <img src="docs/assets/characters/clock.svg" height="64" align="absmiddle" alt=""> A regra das 24 horas
 
 A empresa só pode mandar mensagens **livres** (texto, mídia, botões, listas) até **24 horas depois da última mensagem do cliente**. Fora dessa janela, ou para iniciar uma conversa, é obrigatório usar um **modelo aprovado**.
+
+Fora da janela, o servidor **não troca para um modelo sozinho**: devolve o erro 131047 com a dica, e o agente (e quem aprova) escolhe o modelo. Qual modelo, idioma e valores usar, e se um modelo de marketing (pago) faz sentido, é decisão do negócio.
 
 ## <img src="docs/assets/characters/responsibly.svg" height="64" align="absmiddle" alt=""> Use com responsabilidade
 
