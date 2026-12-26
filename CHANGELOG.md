@@ -1,5 +1,20 @@
 # Changelog
 
+## 0.2.1 · 2026-12-26
+
+Security and reliability fixes from a full code review.
+
+- **No duplicate messages on timeouts:** sends are no longer retried after a network error, timeout or 5xx, since Meta may already have delivered them. Throttling (429 and rate-limit codes) is still retried.
+- **Parallel calls are safe:** two identical sends fired at the same time go out once, and parallel sends are counted against `WHATSAPP_MAX_PER_MINUTE` before they start. A failed send gives its slot back.
+- **`upload_media` only fetches public https URLs:** localhost, private networks and cloud metadata addresses are refused, every redirect hop is checked, and files over 100 MB are rejected.
+- **The access token is only sent to Meta's API hosts**, and media ids must be numeric.
+- **Fewer false opt-outs:** ambiguous words such as "cancel", "cancelar", "annulla" and a bare "não quero" no longer block a contact, so replying "Cancelar" to an appointment reminder works as expected. Only typed text counts, not button or list taps. Add your own words with `WHATSAPP_OPTOUT_KEYWORDS`.
+- Webhook: constant-time verify-token check; a storage error now answers 500 so Meta redelivers the event.
+- The inbox no longer grows its dedupe index forever on long-running servers.
+- Text limits cut on whole characters, so an emoji is never split in half.
+- Phone numbers written with a leading `00` match the allowlist and the opt-out list.
+- Every free-form send tool (media, buttons, list, location) now warns when the contact's 24h window is closed, not only `send_text`.
+
 ## 0.2.0 · 2026-12-26
 
 - **Streamable HTTP transport** (`MCP_TRANSPORT=http`) with bearer auth, a `/healthz` endpoint and the webhook on the same port. Ships with a Dockerfile.

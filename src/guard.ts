@@ -1,5 +1,6 @@
 import type { Config } from "./config.js";
 import type { SuppressionList } from "./optout.js";
+import { phoneKey } from "./phone.js";
 
 /**
  * Safety rails for agents: an optional recipient allowlist and a per-minute cap,
@@ -20,8 +21,8 @@ export class SendGuard {
         `${to} opted out of messages (asked to stop). Sending is blocked to protect the contact and your number's quality rating.`,
       );
     }
-    const allow = this.config.allowedRecipients;
-    if (allow.length > 0 && !allow.includes(to)) {
+    const allow = this.config.allowedRecipients.map(phoneKey);
+    if (allow.length > 0 && !allow.includes(phoneKey(to))) {
       throw new Error(
         `Recipient ${to} is not in WHATSAPP_ALLOWED_RECIPIENTS. Add it there to allow messages to this number.`,
       );
@@ -40,5 +41,20 @@ export class SendGuard {
 
   record(): void {
     this.sent.push(this.now());
+  }
+
+  /**
+   * check() and take a rate-limit slot in one step, so parallel sends can't all pass
+   * the check before any of them is counted. Call the returned function to give the
+   * slot back when the send didn't go out.
+   */
+  reserve(to: string): () => void {
+    this.check(to);
+    const at = this.now();
+    this.sent.push(at);
+    return () => {
+      const i = this.sent.indexOf(at);
+      if (i >= 0) this.sent.splice(i, 1);
+    };
   }
 }

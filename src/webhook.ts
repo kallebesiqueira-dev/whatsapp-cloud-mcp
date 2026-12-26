@@ -3,6 +3,12 @@ import { createServer, type IncomingMessage, type Server, type ServerResponse } 
 import type { Config } from "./config.js";
 import type { Inbox, InboxEvent } from "./inbox.js";
 
+function sameSecret(a: string, b: string): boolean {
+  const x = Buffer.from(a);
+  const y = Buffer.from(b);
+  return x.length === y.length && timingSafeEqual(x, y);
+}
+
 export function verifySignature(rawBody: string | Buffer, header: string | null | undefined, appSecret: string): boolean {
   if (!header?.startsWith("sha256=")) return false;
   const received = Buffer.from(header.slice(7), "utf8");
@@ -117,7 +123,7 @@ export function createWebhookHandler(
       const ok =
         url.searchParams.get("hub.mode") === "subscribe" &&
         verifyToken != null &&
-        url.searchParams.get("hub.verify_token") === verifyToken;
+        sameSecret(url.searchParams.get("hub.verify_token") ?? "", verifyToken);
       const challenge = url.searchParams.get("hub.challenge");
       if (ok && challenge) res.writeHead(200, { "content-type": "text/plain" }).end(challenge);
       else res.writeHead(403).end("forbidden");
@@ -127,8 +133,8 @@ export function createWebhookHandler(
       res.writeHead(405).end();
       return;
     }
-    readBody(req, 1_000_000)
-      .then((raw) => {
+    readBody(req, 1_000_000).then(
+      (raw) => {
         if (!appSecret || !verifySignature(raw, req.headers["x-hub-signature-256"] as string | undefined, appSecret)) {
           res.writeHead(401).end("invalid signature");
           return;
@@ -140,11 +146,20 @@ export function createWebhookHandler(
           res.writeHead(400).end("invalid json");
           return;
         }
-        inbox.add(events);
-        onEvents(events);
+        try {
+          inbox.add(events);
+          onEvents(events);
+        } catch {
+          // e.g. disk full: answer 500 so Meta delivers the event again later
+          res.writeHead(500).end("could not store event");
+          return;
+        }
         res.writeHead(200, { "content-type": "application/json" }).end('{"ok":true}');
-      })
-      .catch(() => res.writeHead(413).end("payload too large"));
+      },
+      () => {
+        if (!res.headersSent) res.writeHead(413).end("payload too large");
+      },
+    );
   };
 }
 

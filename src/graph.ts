@@ -34,12 +34,21 @@ export function hintFor(code: number | null): string | null {
   return code != null ? (HINTS[code] ?? null) : null;
 }
 
-/** Transient failures worth retrying: HTTP 429/5xx and Graph throttling codes. */
-const RETRYABLE_CODES = new Set([1, 2, 4, 17, 341, 80007, 130429, 131000]);
+/** Graph throttling codes: Meta refused the call before doing anything, so it is always safe to retry. */
+const THROTTLE_CODES = new Set([4, 17, 341, 80007, 130429]);
+/** Transient server-side failures. Safe to retry only for reads, since a write may already have happened. */
+const TRANSIENT_CODES = new Set([1, 2, 131000]);
 
-export function isRetryable(error: GraphApiError): boolean {
-  return error.status === 429 || error.status >= 500 || (error.code != null && RETRYABLE_CODES.has(error.code));
+export function isRetryable(error: GraphApiError, method = "GET"): boolean {
+  if (error.status === 429 || (error.code != null && THROTTLE_CODES.has(error.code))) return true;
+  // A POST that timed out or failed with 5xx may still have been delivered: retrying it
+  // could send the customer the same message twice, so writes are never retried here.
+  if (method !== "GET") return false;
+  return error.status === 0 || error.status >= 500 || (error.code != null && TRANSIENT_CODES.has(error.code));
 }
+
+/** Hosts the access token may be sent to. */
+const TOKEN_HOSTS = new Set(["graph.facebook.com", "lookaside.fbsbx.com"]);
 
 interface GraphErrorBody {
   error?: { message?: string; code?: number; error_data?: { details?: string } };
@@ -91,12 +100,15 @@ export function createGraph(config: Pick<Config, "accessToken" | "graphVersion">
   }
 
   return async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
+    if (!path.startsWith("http") && !path.startsWith("/")) throw new Error(`Invalid Graph path: ${path}`);
     const url = path.startsWith("http") ? path : `${base}${path}`;
+    if (!TOKEN_HOSTS.has(new URL(url).hostname)) throw new Error("Refusing to send the access token outside Meta's API hosts.");
+    const method = (init.method ?? "GET").toUpperCase();
     // Multipart bodies (FormData) can be re-sent; streams could not, but we never use them.
     for (let attempt = 1; ; attempt++) {
       const result = await once<T>(url, init);
       if ("data" in result) return result.data;
-      const retry = attempt < maxAttempts && (result.error.status === 0 || isRetryable(result.error));
+      const retry = attempt < maxAttempts && isRetryable(result.error, method);
       if (!retry) throw result.error;
       const backoff = baseDelay * 2 ** (attempt - 1);
       await sleep(Math.min(30_000, result.retryAfterMs ?? backoff + Math.random() * backoff * 0.25));

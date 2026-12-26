@@ -7,13 +7,13 @@ import { StreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/
 import { AuditLog } from "./audit.js";
 import { loadConfig, type Config } from "./config.js";
 import { Inbox, type InboxEvent } from "./inbox.js";
-import { isOptOutMessage, SuppressionList } from "./optout.js";
+import { createOptOutHandler, createOptOutMatcher, SuppressionList } from "./optout.js";
 import { registerPrompts, registerResources } from "./resources.js";
 import { registerTools, type ToolContext } from "./tools.js";
 import { createWebhookHandler, readBody, startWebhookServer } from "./webhook.js";
 import { createWhatsApp } from "./whatsapp.js";
 
-export const VERSION = "0.2.0";
+export const VERSION = "0.2.1";
 
 // stdout is reserved for the MCP protocol: log to stderr only.
 const log = (msg: string) => process.stderr.write(`[whatsapp-cloud-mcp] ${msg}\n`);
@@ -95,15 +95,10 @@ async function main() {
   const audit = new AuditLog(config.auditFile);
   const wa = createWhatsApp(config, { suppression, audit });
 
-  const onEvents = (events: InboxEvent[]) => {
-    for (const e of events) {
-      if (e.type === "message" && isOptOutMessage(e.text)) {
-        suppression.add(e.from, `replied "${e.text.slice(0, 40)}"`, e.timestamp);
-        audit.write({ action: "opt_out", to: e.from, outcome: "blocked" });
-        log(`opt-out recorded for ${e.from.slice(0, -4)}••••`);
-      }
-    }
-  };
+  const onEvents = createOptOutHandler(suppression, createOptOutMatcher(config.optOutKeywords), (contact) => {
+    audit.write({ action: "opt_out", to: contact, outcome: "blocked" });
+    log(`opt-out recorded for ${contact.slice(0, -4)}••••`);
+  });
 
   const servers: Server[] = [];
   const shutdown = () => {

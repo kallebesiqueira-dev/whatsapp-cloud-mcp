@@ -1,6 +1,6 @@
 {
   "name": "whatsapp-cloud-mcp",
-  "version": "0.2.0",
+  "version": "0.2.1",
   "description": "MCP server for the official WhatsApp Business Cloud API: let Claude, Cursor and other AI agents send and read WhatsApp messages, templates and media.",
   "main": "dist/index.js",
   "scripts": {

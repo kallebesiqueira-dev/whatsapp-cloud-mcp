@@ -48,6 +48,10 @@ export interface ToolContext {
 
 export function registerTools(server: McpServer, ctx: ToolContext) {
   const { wa, inbox, suppression, webhookEnabled } = ctx;
+  const withWindowNote = <T extends object>(contact: string, result: T) => {
+    const note = windowNote(contact);
+    return note ? { ...result, note } : result;
+  };
   const windowNote = (contact: string) => {
     if (!webhookEnabled) return undefined;
     const w = inbox.windowOpen(contact);
@@ -121,9 +125,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run((a: { to: string; type: "image" | "video" | "audio" | "document" | "sticker"; link?: string; media_id?: string; caption?: string; filename?: string; reply_to?: string }) =>
-      wa.sendMedia(a.to, a.type, { link: a.link, mediaId: a.media_id }, { caption: a.caption, filename: a.filename, replyTo: a.reply_to }),
-    ),
+    run(async (a: { to: string; type: "image" | "video" | "audio" | "document" | "sticker"; link?: string; media_id?: string; caption?: string; filename?: string; reply_to?: string }) => withWindowNote(a.to, await wa.sendMedia(a.to, a.type, { link: a.link, mediaId: a.media_id }, { caption: a.caption, filename: a.filename, replyTo: a.reply_to }))),
   );
 
   server.registerTool(
@@ -140,9 +142,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run((a: { to: string; body: string; buttons: { id?: string; title: string }[]; header?: string; footer?: string }) =>
-      wa.sendButtons(a.to, a.body, a.buttons, { header: a.header, footer: a.footer }),
-    ),
+    run(async (a: { to: string; body: string; buttons: { id?: string; title: string }[]; header?: string; footer?: string }) => withWindowNote(a.to, await wa.sendButtons(a.to, a.body, a.buttons, { header: a.header, footer: a.footer }))),
   );
 
   server.registerTool(
@@ -168,9 +168,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run((a: { to: string; body: string; button_text: string; sections: { title?: string; rows: { id?: string; title: string; description?: string }[] }[]; header?: string; footer?: string }) =>
-      wa.sendList(a.to, a.body, a.button_text, a.sections, { header: a.header, footer: a.footer }),
-    ),
+    run(async (a: { to: string; body: string; button_text: string; sections: { title?: string; rows: { id?: string; title: string; description?: string }[] }[]; header?: string; footer?: string }) => withWindowNote(a.to, await wa.sendList(a.to, a.body, a.button_text, a.sections, { header: a.header, footer: a.footer }))),
   );
 
   server.registerTool(
@@ -187,9 +185,7 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
       },
       annotations: send,
     },
-    run((a: { to: string; latitude: number; longitude: number; name?: string; address?: string }) =>
-      wa.sendLocation(a.to, a.latitude, a.longitude, { name: a.name, address: a.address }),
-    ),
+    run(async (a: { to: string; latitude: number; longitude: number; name?: string; address?: string }) => withWindowNote(a.to, await wa.sendLocation(a.to, a.latitude, a.longitude, { name: a.name, address: a.address }))),
   );
 
   server.registerTool(

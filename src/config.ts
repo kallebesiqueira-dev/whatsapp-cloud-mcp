@@ -24,6 +24,8 @@ export interface Config {
   suppressionFile: string | null;
   /** Identical sends to the same number within this window are returned once (0 = off). */
   dedupeSeconds: number;
+  /** Extra opt-out keywords on top of the built-in list (whole-message match). */
+  optOutKeywords: string[];
   /** Check template name, status and parameter count before sending. */
   validateTemplates: boolean;
   transport: "stdio" | "http";
@@ -86,6 +88,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     auditFile: opt(env.WHATSAPP_AUDIT_FILE),
     suppressionFile: opt(env.WHATSAPP_OPTOUT_FILE),
     dedupeSeconds: int(env.WHATSAPP_DEDUPE_SECONDS, 60),
+    optOutKeywords: (env.WHATSAPP_OPTOUT_KEYWORDS ?? "").split(",").map((k) => k.trim()).filter(Boolean),
     validateTemplates: env.WHATSAPP_VALIDATE_TEMPLATES == null ? true : bool(env.WHATSAPP_VALIDATE_TEMPLATES),
     transport,
     http: {

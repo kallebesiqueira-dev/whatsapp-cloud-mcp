@@ -1,4 +1,6 @@
 import { createHash } from "node:crypto";
+import { lookup } from "node:dns/promises";
+import { isIP } from "node:net";
 import { AuditLog } from "./audit.js";
 import type { Config } from "./config.js";
 import { createGraph, GraphApiError, type FetchLike, type GraphOptions } from "./graph.js";
@@ -23,6 +25,8 @@ export interface WhatsAppDeps {
   suppression?: SuppressionList;
   audit?: AuditLog;
   now?: () => number;
+  /** DNS resolver used to keep upload_media away from private networks (tests override it). */
+  resolveHost?: HostResolver;
 }
 
 export interface Template {
@@ -50,8 +54,53 @@ function countPlaceholders(text: string): number {
   return found.size;
 }
 
+/** Cuts on code points, so an emoji at the limit is dropped whole instead of being split in half. */
 function clip(text: string, max: number): string {
-  return text.length > max ? text.slice(0, max) : text;
+  const chars = Array.from(text);
+  return chars.length > max ? chars.slice(0, max).join("") : text;
+}
+
+/** Graph object ids are numeric; anything else would let a caller reach other Graph endpoints. */
+function graphId(value: string, label: string): string {
+  const id = value.trim();
+  if (!/^\d{1,30}$/.test(id)) throw new Error(`${label} must be a numeric id, got "${value}".`);
+  return id;
+}
+
+/** Largest file the Cloud API accepts (documents: 100 MB). */
+const MAX_UPLOAD_BYTES = 100 * 1024 * 1024;
+
+function isPrivateAddress(ip: string): boolean {
+  if (isIP(ip) === 6) {
+    const v = ip.toLowerCase();
+    if (v === "::1" || v === "::") return true;
+    if (v.startsWith("::ffff:")) return isPrivateAddress(v.slice(7));
+    return /^(fc|fd|fe8|fe9|fea|feb)/.test(v);
+  }
+  const [a, b] = ip.split(".").map(Number);
+  return (
+    a === 0 || a === 10 || a === 127 || (a === 169 && b === 254) || (a === 172 && b >= 16 && b <= 31) ||
+    (a === 192 && b === 168) || (a === 100 && b >= 64 && b <= 127) || a >= 224
+  );
+}
+
+export type HostResolver = (host: string) => Promise<string[]>;
+const defaultResolver: HostResolver = async (host) => (await lookup(host, { all: true })).map((r) => r.address);
+
+/** Only public https URLs may be fetched for upload: no localhost, LAN or cloud metadata endpoints. */
+async function assertPublicUrl(raw: string, resolve: HostResolver): Promise<URL> {
+  let url: URL;
+  try {
+    url = new URL(raw);
+  } catch {
+    throw new Error(`"${raw}" is not a valid URL.`);
+  }
+  if (url.protocol !== "https:") throw new Error("Only public https URLs can be uploaded.");
+  const host = url.hostname.replace(/^\[|\]$/g, "");
+  const addresses = isIP(host) ? [host] : await resolve(host).catch(() => []);
+  if (addresses.length === 0) throw new Error(`Could not resolve ${host}.`);
+  if (addresses.some(isPrivateAddress)) throw new Error(`${host} points to a private or local address; only public URLs can be uploaded.`);
+  return url;
 }
 
 export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | FetchLike = {}) {
@@ -62,7 +111,8 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
   const suppression = deps.suppression ?? new SuppressionList();
   const audit = deps.audit ?? new AuditLog(null);
   const guard = new SendGuard(config, now, suppression);
-  const recent = new Map<string, { at: number; result: SendResult }>();
+  const recent = new Map<string, { at: number; result: Promise<SendResult> }>();
+  const resolveHost = deps.resolveHost ?? defaultResolver;
 
   function fingerprint(payload: Record<string, unknown>): string {
     return createHash("sha256").update(JSON.stringify(payload)).digest("hex");
@@ -71,12 +121,6 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
   async function send(toInput: string, type: string, content: Record<string, unknown>, context?: string): Promise<SendResult> {
     const to = toE164Digits(toInput);
     const meta = { action: `send_${type}`, to, type, template: type === "template" ? String(content.name) : undefined };
-    try {
-      guard.check(to);
-    } catch (error) {
-      audit.write({ ...meta, outcome: "blocked", error: (error as Error).message });
-      throw error;
-    }
     const payload: Record<string, unknown> = {
       messaging_product: "whatsapp",
       recipient_type: "individual",
@@ -85,35 +129,52 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
       [type]: content,
     };
     if (context) payload.context = { message_id: context };
-    if (config.dryRun) {
-      audit.write({ ...meta, outcome: "dry_run" });
-      return { messageId: null, to, dryRun: true, payload };
-    }
 
-    // Agents retry on timeouts and sometimes repeat themselves: never send the
-    // exact same message to the same person twice within the dedupe window.
+    // Agents retry on timeouts and sometimes fire the same call twice in parallel: never
+    // send the exact same message to the same person twice within the dedupe window.
+    // The in-flight promise is stored, so a parallel duplicate waits for the first send.
     const key = fingerprint(payload);
-    if (config.dedupeSeconds > 0) {
+    if (!config.dryRun && config.dedupeSeconds > 0) {
       const cutoff = now() - config.dedupeSeconds * 1000;
       for (const [k, v] of recent) if (v.at < cutoff) recent.delete(k);
       const hit = recent.get(key);
       if (hit) {
-        audit.write({ ...meta, messageId: hit.result.messageId, outcome: "duplicate" });
-        return { ...hit.result, duplicate: true };
+        const first = await hit.result.catch(() => null);
+        if (first) {
+          audit.write({ ...meta, messageId: first.messageId, outcome: "duplicate" });
+          return { ...first, duplicate: true };
+        }
       }
     }
 
+    let release: () => void;
     try {
+      release = guard.reserve(to);
+    } catch (error) {
+      audit.write({ ...meta, outcome: "blocked", error: (error as Error).message });
+      throw error;
+    }
+    if (config.dryRun) {
+      release();
+      audit.write({ ...meta, outcome: "dry_run" });
+      return { messageId: null, to, dryRun: true, payload };
+    }
+
+    const attempt = (async () => {
       const data = await graph<{ messages?: { id?: string }[] }>(`/${config.phoneNumberId}/messages`, {
         method: "POST",
         body: JSON.stringify(payload),
       });
-      guard.record();
-      const result: SendResult = { messageId: data.messages?.[0]?.id ?? null, to, dryRun: false };
-      if (config.dedupeSeconds > 0) recent.set(key, { at: now(), result });
+      return { messageId: data.messages?.[0]?.id ?? null, to, dryRun: false } satisfies SendResult;
+    })();
+    if (config.dedupeSeconds > 0) recent.set(key, { at: now(), result: attempt });
+    try {
+      const result = await attempt;
       audit.write({ ...meta, messageId: result.messageId, outcome: "sent" });
       return result;
     } catch (error) {
+      release();
+      recent.delete(key); // a failed send may be retried right away
       const message = error instanceof GraphApiError && error.code != null ? `${error.code} ${error.message}` : (error as Error).message;
       audit.write({ ...meta, outcome: "error", error: message });
       throw error;
@@ -214,7 +275,7 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
     ) {
       if (!source.link === !source.mediaId) throw new Error("Provide exactly one of `link` or `media_id`.");
       if (source.link && !/^https:\/\//i.test(source.link)) throw new Error("Media links must be public https URLs.");
-      const media: Record<string, string> = source.link ? { link: source.link } : { id: source.mediaId! };
+      const media: Record<string, string> = source.link ? { link: source.link } : { id: graphId(source.mediaId!, "media_id") };
       if (opts.caption && kind !== "audio" && kind !== "sticker") media.caption = clip(opts.caption, 1024);
       if (opts.filename && kind === "document") media.filename = opts.filename;
       return send(to, kind, media, opts.replyTo);
@@ -356,12 +417,25 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
     },
 
     async uploadMediaFromUrl(url: string, mimeType?: string) {
-      if (!/^https?:\/\//i.test(url)) throw new Error("url must be an http(s) URL.");
-      const response = await fetchImpl(url);
+      // Follow redirects by hand so every hop is checked, not just the first URL.
+      let current = await assertPublicUrl(url, resolveHost);
+      let response: Response | null = null;
+      for (let hop = 0; hop < 4; hop++) {
+        response = await fetchImpl(current.toString(), { redirect: "manual", signal: AbortSignal.timeout(30_000) });
+        const location = response.status >= 300 && response.status < 400 ? response.headers.get("location") : null;
+        if (!location) break;
+        current = await assertPublicUrl(new URL(location, current).toString(), resolveHost);
+        response = null;
+      }
+      if (!response) throw new Error(`Too many redirects for ${url}.`);
       if (!response.ok) throw new Error(`Could not download ${url}: HTTP ${response.status}`);
+      const declared = Number(response.headers.get("content-length"));
+      if (Number.isFinite(declared) && declared > MAX_UPLOAD_BYTES) throw new Error("File is larger than WhatsApp's 100 MB limit.");
+      const bytes = await response.arrayBuffer();
+      if (bytes.byteLength > MAX_UPLOAD_BYTES) throw new Error("File is larger than WhatsApp's 100 MB limit.");
       const type = mimeType ?? response.headers.get("content-type")?.split(";")[0] ?? "application/octet-stream";
-      const blob = new Blob([await response.arrayBuffer()], { type });
-      const name = decodeURIComponent(new URL(url).pathname.split("/").pop() || "file");
+      const blob = new Blob([bytes], { type });
+      const name = decodeURIComponent(current.pathname.split("/").pop() || "file");
       const form = new FormData();
       form.set("messaging_product", "whatsapp");
       form.set("type", type);
@@ -370,7 +444,7 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
     },
 
     async getMedia(mediaId: string) {
-      return graph<{ url?: string; mime_type?: string; file_size?: number; sha256?: string; id?: string }>(`/${mediaId}`);
+      return graph<{ url?: string; mime_type?: string; file_size?: number; sha256?: string; id?: string }>(`/${graphId(mediaId, "media_id")}`);
     },
   };
   return api;

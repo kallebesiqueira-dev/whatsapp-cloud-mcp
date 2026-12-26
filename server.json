@@ -4,12 +4,12 @@
   "title": "WhatsApp Cloud API",
   "description": "Send and read WhatsApp messages, templates and media through the official WhatsApp Business Cloud API, with guardrails for agents.",
   "repository": { "url": "https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp", "source": "github" },
-  "version": "0.2.0",
+  "version": "0.2.1",
   "packages": [
     {
       "registryType": "npm",
       "identifier": "whatsapp-cloud-mcp",
-      "version": "0.2.0",
+      "version": "0.2.1",
       "transport": { "type": "stdio" },
       "environmentVariables": [
         { "name": "WHATSAPP_ACCESS_TOKEN", "description": "Cloud API access token", "isRequired": true, "isSecret": true },
