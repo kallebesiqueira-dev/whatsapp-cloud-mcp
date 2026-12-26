@@ -1,7 +1,0 @@
-<svg xmlns="http://www.w3.org/2000/svg" width="36" height="36" viewBox="0 0 36 36">
-<style>.e{transform-origin:18px 30px;animation:j 1.6s cubic-bezier(.28,.84,.42,1) 0.36s infinite}
-@keyframes j{0%,100%{transform:translateY(0) scale(1.08,.92)}12%{transform:translateY(0) scale(1)}40%{transform:translateY(-7px) scale(.97,1.04)}60%{transform:translateY(0) scale(1.06,.94)}72%{transform:translateY(-2px)}84%{transform:none}}
-.s{transform-origin:18px 33px;animation:sh 1.6s cubic-bezier(.28,.84,.42,1) 0.36s infinite}
-@keyframes sh{0%,100%,60%{transform:scaleX(1);opacity:.35}40%{transform:scaleX(.6);opacity:.15}}</style>
-<ellipse class="s" cx="18" cy="33" rx="9" ry="2" fill="#25D366"/>
-<text class="e" x="18" y="27" text-anchor="middle" font-size="24">🛡️</text></svg>
