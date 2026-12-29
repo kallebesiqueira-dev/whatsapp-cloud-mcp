@@ -9,6 +9,7 @@ WHATSAPP_WEBHOOK_PORT=8787
 WHATSAPP_APP_SECRET=...            # App settings → Basic → App secret
 WHATSAPP_WEBHOOK_VERIFY_TOKEN=...  # any string you choose
 WHATSAPP_INBOX_FILE=./inbox.jsonl  # optional: keep messages across restarts
+WHATSAPP_OPTOUT_FILE=./optout.jsonl # remember who said STOP
 ```
 
 The server refuses to start the webhook without `WHATSAPP_APP_SECRET`, because unsigned events can't be trusted.
@@ -49,7 +50,13 @@ flowchart LR
 - The signature is checked on the raw body with a constant-time compare. Bodies over 1 MB are refused.
 - Meta retries deliveries; each message and each status is stored once.
 - If the event can't be stored (for example, a full disk) the server answers 500, so Meta delivers it again later.
-- The inbox keeps the latest 5,000 events in memory.
+- The inbox keeps the latest 5,000 events. Set `WHATSAPP_INBOX_DAYS` to also forget them after a number of days.
+- The files are readable only by your user (`0600`).
+- If the port is taken by the same server in another client, this one reads the shared `WHATSAPP_INBOX_FILE` and takes over when the other closes.
+
+## Hold a conversation
+
+Send tools return `sentAt`. Pass it to `wait_for_reply` as `since` and the agent gets the answer as soon as it arrives (up to 50 s per call). When the customer sends a photo, `view_media` opens it from the message's `mediaId`.
 
 ## Already have a webhook?
 

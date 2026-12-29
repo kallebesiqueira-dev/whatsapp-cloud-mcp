@@ -4,7 +4,7 @@ An agent can loop, retry, misread a number or act on a stale plan. Every send go
 
 ```mermaid
 flowchart TD
-    A[Tool call from agent] --> B[Normalize to E.164]
+    A[Tool call from agent] --> B[Identify the person<br/>number or user id]
     B --> I{Identical send in<br/>the dedupe window?}
     I -- yes --> Y2[Return the first result<br/>no second message]
     I -- no --> C{Opted out?}
@@ -33,6 +33,20 @@ flowchart TD
 - **Not opt-outs:** "Cancelar", "cancel", "annulla" or a bare "não quero", which usually answer a question ("Do you want to keep Tuesday?"). Button and list taps never count either.
 - Add your own words with `WHATSAPP_OPTOUT_KEYWORDS=chega,pode parar`.
 - `add_opt_out` blocks a number by hand; `list_opt_outs` shows the list. There is deliberately no tool to *remove* an opt-out: re-enabling messages for someone who said stop is a human decision. Edit the file set in `WHATSAPP_OPTOUT_FILE` to undo a mistake.
+- **Opting back in:** the contact lifts the block by typing `start`, `resume`, `voltar`, `quero voltar`, `riattiva`, `reanudar`, `starten`, `reprendre` or a few variants. A STOP that is delivered late never overrides a newer opt-in, or the other way round.
+
+## One person, one contact
+
+WhatsApp doesn't always report a number the way people write it. The server treats these as the same person in the opt-out list, the allowlist, the 24h window, the inbox and duplicate detection:
+
+| Case | Same person |
+|---|---|
+| Brazil, ninth digit | `557998855745` and `+55 79 99885-5745` |
+| Mexico, extra 1 | `5215512345678` and `+52 55 1234 5678` |
+| Argentina, extra 9 | `5491123456789` and `+54 11 2345 6789` |
+| Username with hidden number | The user id (`US.1349…`) and the phone, once a message showed both |
+
+Messages still go to the number exactly as you gave it.
 
 ## Allowlist
 
@@ -61,7 +75,7 @@ If your app has a record for the message (a pending action, an order, a reminder
 :::
 
 ::: warning Several replicas
-The fingerprint window lives in each process's memory, and the key file and opt-out file are per process. Behind a load balancer, either send each caller to the same replica (sticky routing) or put `WHATSAPP_IDEMPOTENCY_FILE` and `WHATSAPP_OPTOUT_FILE` on shared storage.
+The fingerprint window lives in each process's memory, while processes on the same machine share the inbox, opt-out and key files. Behind a load balancer, either send each caller to the same replica (sticky routing) or put those files on shared storage.
 :::
 
 ## Dry run

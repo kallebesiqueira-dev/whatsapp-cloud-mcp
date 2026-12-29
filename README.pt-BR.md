@@ -22,6 +22,27 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 ✅ Enviado (wamid.HBgM...)
 ```
 
+## <img src="docs/assets/characters/bolt.svg" height="64" align="absmiddle" alt=""> Teste em 30 segundos
+
+Sem conta na Meta, sem token, e nada sai do seu computador:
+
+```bash
+claude mcp add whatsapp-demo -- npx -y @kallebegallo/whatsapp-cloud-mcp --demo
+```
+
+Em outro cliente, use `npx` com `["-y", "@kallebegallo/whatsapp-cloud-mcp", "--demo"]`, sem `env`. Depois peça:
+
+> *"Veja minha caixa de entrada do WhatsApp. Olhe a foto que a Ana mandou, responda e espere a resposta dela."*
+
+| Contato da demonstração | O que mostra |
+|---|---|
+| **Ana** | Mandou uma foto que o agente consegue ver |
+| **Leo** | Esconde o telefone atrás de um nome de usuário |
+| **Giulia** | Escreveu há 30 horas: texto livre falha, só modelo funciona |
+| **Marco** | Responde STOP a tudo e fica bloqueado dali em diante |
+
+Os contatos são simulados, mas as travas de segurança são as de verdade.
+
 ## <img src="docs/assets/characters/why.svg" height="64" align="absmiddle" alt=""> Diferenciais
 
 - **Só API oficial.** Usa a Cloud API da Meta, não sessão por QR code.
@@ -33,9 +54,12 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
   - verificação da assinatura do webhook.
 
   Um agente em loop não consegue mandar spam nem derrubar a qualidade do seu número.
+- **O agente vê e espera.** Com `view_media` ele olha a foto que o cliente mandou; com `wait_for_reply` ele espera a pessoa responder.
+- **O 9 do celular não atrapalha.** O WhatsApp entrega muitos números brasileiros sem o nono dígito, e quem usa nome de usuário pode chegar sem número nenhum. O servidor reconhece a mesma pessoa nos dois casos, então o PARAR sempre bloqueia o contato certo.
 - **Mão dupla.** O webhook opcional recebe as mensagens e os status de entrega.
 - **Nível produção:**
-  - descadastro automático quando o cliente responde STOP, PARAR ou SAIR (em 6 idiomas);
+  - descadastro automático quando o cliente responde STOP, PARAR ou SAIR (em 6 idiomas); só a própria pessoa desfaz, escrevendo VOLTAR;
+  - arquivos de mensagens que só o seu usuário pode ler, com prazo de retenção opcional (`WHATSAPP_INBOX_DAYS`);
   - nada de mensagem duplicada quando o agente tenta de novo;
   - chave de idempotência opcional (`idempotency_key`): a mesma chave sai no máximo uma vez, mesmo com novas tentativas ou reinício;
   - envio sem resposta da Meta vira "entrega incerta": o servidor não reenvia sozinho e bloqueia o reenvio igual até alguém conferir;
@@ -67,7 +91,8 @@ Claude → list_templates → send_template(to: +5575..., name: "lembrete", body
 }
 ```
 
-3. Para receber mensagens (opcional), defina `WHATSAPP_WEBHOOK_PORT`, `WHATSAPP_APP_SECRET` e `WHATSAPP_WEBHOOK_VERIFY_TOKEN`, exponha a porta com `cloudflared` ou `ngrok` e cadastre `https://<seu-tunel>/webhook` no painel da Meta, assinando o campo `messages`.
+3. Confira tudo com `npx -y @kallebegallo/whatsapp-cloud-mcp doctor`, usando as mesmas variáveis. Ele verifica token, número, modelos, webhook e arquivos, e diz como corrigir. Não envia mensagens nem mostra segredos.
+4. Para receber mensagens (opcional), defina `WHATSAPP_WEBHOOK_PORT`, `WHATSAPP_APP_SECRET`, `WHATSAPP_WEBHOOK_VERIFY_TOKEN` e `WHATSAPP_OPTOUT_FILE`, exponha a porta com `cloudflared` ou `ngrok` e cadastre `https://<seu-tunel>/webhook` no painel da Meta, assinando o campo `messages`.
 
 A lista completa de ferramentas, variáveis e diagramas (sequência, arquitetura e janela de 24h) está no [README em inglês](README.md#-tools).
 

@@ -9,8 +9,11 @@
 | Someone else uses your remote server | Bearer token with a constant-time compare; binds to `127.0.0.1` by default |
 | The agent is tricked into fetching internal URLs (SSRF) | `upload_media` only fetches public **https** URLs; localhost, private networks and cloud metadata addresses are refused on every redirect hop; 100 MB cap and 30 s timeout |
 | The access token leaks | Only ever sent to Meta's API hosts; never logged; `server_status` doesn't show it; stdout carries only the MCP stream |
+| A customer's photo or file carries instructions for the agent | `view_media` tells the model to treat it as content; keep a person approving sends |
 | Ids used to reach other Graph endpoints | Media ids must be numeric |
 | Customer data copied into logs | The audit log stores who, when, which template and the outcome, never message bodies |
+| Other users of the machine read customer messages | Data files are created with `0600` permissions; optional retention with `WHATSAPP_INBOX_DAYS` |
+| An agent re-enables someone who said STOP | No tool can: only the contact's own message lifts the block |
 | Supply chain | Two runtime dependencies, Dependabot, CodeQL on every PR, npm provenance on releases |
 
 ## Recommendations

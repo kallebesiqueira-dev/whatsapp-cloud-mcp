@@ -14,7 +14,7 @@ Sono passate più di 24 ore dall'ultimo messaggio del contatto. Usa un modello a
 
 ## Quanto costa?
 
-Il server è gratuito e open source (MIT). Meta addebita alcuni messaggi in base alla categoria e al paese. Consulta i prezzi attuali di Meta.
+Il server è gratuito e open source (MIT). Meta addebita ogni messaggio consegnato in base alla categoria e al paese. Dal 1° ottobre 2026 sono incluse le risposte libere nella finestra di 24 ore, dopo le prime 1.000 al mese per numero. Consulta i prezzi attuali di Meta.
 
 ## Un cliente ha risposto "Annulla" e riceve ancora messaggi. È corretto?
 
@@ -22,4 +22,4 @@ Sì. "Annulla" di solito significa *annulla l'appuntamento*, non *non scrivermi 
 
 ## Come annullo una disiscrizione fatta per errore?
 
-Cancella la riga nel file indicato in `WHATSAPP_OPTOUT_FILE` e riavvia il server. Volutamente non esiste uno strumento per farlo: un agente non deve mai poter riattivare i messaggi per chi ha chiesto di smettere.
+Se la persona vuole ricevere di nuovo i messaggi, scrive RIATTIVA e il blocco finisce. Per correggere tu un errore, cancella la riga nel file indicato in `WHATSAPP_OPTOUT_FILE` e riavvia il server. Volutamente non esiste uno strumento per farlo: un agente non deve mai poter riattivare i messaggi per chi ha chiesto di smettere.

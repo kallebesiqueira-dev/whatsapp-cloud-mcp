@@ -2,6 +2,10 @@
 
 Da zero al primo messaggio in tre passi.
 
+::: tip Vuoi solo provare? Usa la demo
+`claude mcp add whatsapp-demo -- npx -y @kallebegallo/whatsapp-cloud-mcp --demo` parte con quattro contatti simulati: senza account Meta, senza token e senza inviare nulla. Chiedi all'agente di controllare la casella, guardare la foto di Ana e risponderle.
+:::
+
 ## 1. Ottieni le credenziali della Cloud API
 
 1. Su [Meta for Developers](https://developers.facebook.com/apps) crea un'app di tipo **Business** e aggiungi il prodotto **WhatsApp**.
@@ -41,6 +45,8 @@ Con `WHATSAPP_DRY_RUN=true` ogni invio restituisce il JSON esatto che *verrebbe*
 :::
 
 ## 3. Prova
+
+Prima controlla la configurazione con le stesse variabili: `npx -y @kallebegallo/whatsapp-cloud-mcp doctor`. Verifica token, numero, modelli, webhook e file, e spiega come correggere.
 
 Chiedi all'agente:
 
