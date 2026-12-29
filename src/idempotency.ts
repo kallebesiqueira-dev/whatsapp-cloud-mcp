@@ -1,4 +1,4 @@
-import { appendFileSync, existsSync, readFileSync, writeFileSync } from "node:fs";
+import { JsonlFile } from "./jsonl.js";
 
 export interface IdempotencyEntry {
   /** "k:<caller key>" for caller-supplied keys, "f:<sha256>" for content fingerprints. */
@@ -18,34 +18,38 @@ export interface IdempotencyEntry {
  * idempotency key or by the message's content. Persisted as JSON lines when a
  * file is given, so a restart doesn't forget a send and repeat it.
  *
- * One store per server process: with several replicas behind a load balancer,
- * each has its own file, so route a given caller to one replica or share the file.
+ * Processes on the same machine can share the file and see each other's sends. Replicas on
+ * different machines can't, so route a given caller to one replica.
  */
 export class IdempotencyStore {
   private entries = new Map<string, IdempotencyEntry>();
 
+  private readonly file: JsonlFile | null;
+
   constructor(
-    private readonly file: string | null = null,
+    file: string | null = null,
     private readonly now: () => number = Date.now,
   ) {
-    if (!file || !existsSync(file)) return;
-    for (const line of readFileSync(file, "utf8").split("\n")) {
-      if (!line.trim()) continue;
-      try {
-        const e = JSON.parse(line) as IdempotencyEntry & { removed?: boolean };
-        if (e.removed) this.entries.delete(e.key);
-        else this.entries.set(e.key, e);
-      } catch {
-        /* skip corrupt line */
-      }
-    }
+    this.file = file ? new JsonlFile(file) : null;
+    const lines = this.sync();
     this.prune();
     // Compact on start: keep only live entries.
-    try {
-      writeFileSync(file, [...this.entries.values()].map((e) => `${JSON.stringify(e)}\n`).join(""));
-    } catch {
-      /* a read-only file still works for this run */
+    if (this.file && lines > this.entries.size) {
+      try {
+        this.file.rewrite([...this.entries.values()]);
+      } catch {
+        /* a read-only file still works for this run */
+      }
     }
+  }
+
+  private sync(): number {
+    const records = this.file?.readNew<IdempotencyEntry & { removed?: boolean }>() ?? [];
+    for (const e of records) {
+      if (e.removed) this.entries.delete(e.key);
+      else this.entries.set(e.key, e);
+    }
+    return records.length;
   }
 
   private prune(): void {
@@ -56,13 +60,14 @@ export class IdempotencyStore {
   private append(record: object): void {
     if (!this.file) return;
     try {
-      appendFileSync(this.file, `${JSON.stringify(record)}\n`);
+      this.file.append(record);
     } catch {
       /* persistence is best effort; memory still protects this run */
     }
   }
 
   get(key: string): IdempotencyEntry | undefined {
+    this.sync();
     const e = this.entries.get(key);
     if (e && e.expiresAt <= this.now()) {
       this.entries.delete(key);

@@ -7,7 +7,7 @@ import { createGraph, GraphApiError, type FetchLike, type GraphOptions } from ".
 import { SendGuard } from "./guard.js";
 import { IdempotencyStore, UncertainDeliveryError } from "./idempotency.js";
 import { SuppressionList } from "./optout.js";
-import { toE164Digits } from "./phone.js";
+import { contactKey, isUserId, toRecipient } from "./phone.js";
 
 export type MediaKind = "image" | "video" | "audio" | "document" | "sticker";
 
@@ -15,6 +15,8 @@ export interface SendResult {
   messageId: string | null;
   to: string;
   dryRun: boolean;
+  /** When it was accepted (ISO 8601). Pass it to wait_for_reply as `since`. */
+  sentAt?: string;
   /** True when an identical message to the same number was already sent moments ago. */
   duplicate?: boolean;
   payload?: Record<string, unknown>;
@@ -148,17 +150,18 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
     context?: string,
     opts: SendOptions = {},
   ): Promise<SendResult> {
-    const to = toE164Digits(toInput);
+    const to = toRecipient(toInput);
     const meta = { action: `send_${type}`, to, type, template: type === "template" ? String(content.name) : undefined };
     const payload: Record<string, unknown> = {
       messaging_product: "whatsapp",
       recipient_type: "individual",
-      to,
+      ...(isUserId(to) ? { recipient: to } : { to }),
       type,
       [type]: content,
     };
     if (context) payload.context = { message_id: context };
-    const fp = fingerprint(payload);
+    // One person, one fingerprint: the same number with and without Brazil's ninth digit is a repeat.
+    const fp = fingerprint(isUserId(to) ? payload : { ...payload, to: contactKey(to) });
     const callerKey = opts.idempotencyKey != null ? `k:${validKey(opts.idempotencyKey)}` : null;
     const fpKey = `f:${fp}`;
 
@@ -210,7 +213,7 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
         method: "POST",
         body: JSON.stringify(payload),
       });
-      return { messageId: data.messages?.[0]?.id ?? null, to, dryRun: false } satisfies SendResult;
+      return { messageId: data.messages?.[0]?.id ?? null, to, dryRun: false, sentAt: new Date(now()).toISOString() } satisfies SendResult;
     })();
     if (config.dedupeSeconds > 0) recent.set(fp, { at: now(), result: attempt });
     if (callerKey) inflight.set(callerKey, attempt);
@@ -328,7 +331,7 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
       opts: { bodyParams?: string[]; headerParams?: string[]; components?: unknown[] } & SendOptions = {},
     ) {
       // Blocked contacts fail fast, before any template lookup hits the API.
-      const digits = toE164Digits(to);
+      const digits = toRecipient(to);
       try {
         guard.check(digits);
       } catch (error) {
@@ -430,9 +433,15 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
     },
 
     async phoneInfo() {
-      return graph<Record<string, unknown>>(
-        `/${config.phoneNumberId}?fields=display_phone_number,verified_name,quality_rating,messaging_limit_tier,code_verification_status,platform_type,throughput`,
-      );
+      const fields = "display_phone_number,verified_name,quality_rating,code_verification_status,platform_type,throughput";
+      const get = (list: string) => graph<Record<string, unknown>>(`/${config.phoneNumberId}?fields=${list}`);
+      try {
+        return await get(`${fields},whatsapp_business_manager_messaging_limit`);
+      } catch (error) {
+        // Not every account or pinned Graph version has the limit field: the rest is still worth showing.
+        if (error instanceof GraphApiError && error.code === 100) return get(fields);
+        throw error;
+      }
     },
 
     async listTemplates(opts: { status?: string; name?: string } = {}): Promise<Template[]> {
@@ -529,6 +538,13 @@ export function createWhatsApp(config: Config, depsOrFetch: WhatsAppDeps | Fetch
       form.set("type", type);
       form.set("file", blob, name);
       return graph<{ id?: string }>(`/${config.phoneNumberId}/media`, { method: "POST", body: form });
+    },
+
+    /** The file itself, for an agent that can look at it. */
+    async downloadMedia(mediaId: string, limit: number) {
+      const info = await api.getMedia(mediaId);
+      if (!info.url) throw new Error("Meta returned no download URL for this media. Media ids expire after 30 days (7 for received files).");
+      return { mimeType: (info.mime_type ?? "application/octet-stream").split(";")[0].trim(), bytes: await graph.download(info.url, limit) };
     },
 
     async getMedia(mediaId: string) {

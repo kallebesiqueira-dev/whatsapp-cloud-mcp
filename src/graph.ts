@@ -23,6 +23,7 @@ const HINTS: Record<number, string> = {
   131030: "Recipient is not in the test number's allowed list. Add it in the Meta dashboard (WhatsApp > API Setup).",
   132001: "Template not found for this name/language. Check list_templates for the exact name and language code.",
   132000: "Wrong number of template parameters. Check the template body placeholders ({{1}}, {{2}}...).",
+  131062: "This message can't go to a WhatsApp user id: one-time-password templates need the person's phone number.",
   131056: "Too many messages to the same user in a short time (pair rate limit). Slow down.",
   130429: "Cloud API throughput limit reached. The server retried with backoff; try again shortly.",
   131049: "Meta chose not to deliver this marketing message to keep ecosystem engagement healthy. Try later or use a utility template.",
@@ -99,10 +100,33 @@ export function createGraph(config: Pick<Config, "accessToken" | "graphVersion">
     };
   }
 
-  return async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
+  function assertTokenHost(url: string): void {
+    if (!TOKEN_HOSTS.has(new URL(url).hostname)) throw new Error("Refusing to send the access token outside Meta's API hosts.");
+  }
+
+  /** Downloads a received file (the media URL needs the token too), refusing anything over `limit` bytes. */
+  async function download(url: string, limit: number): Promise<Buffer> {
+    assertTokenHost(url);
+    // On a redirect to another host, fetch drops the authorization header by itself.
+    const response = await fetchImpl(url, {
+      headers: { authorization: `Bearer ${config.accessToken}` },
+      signal: AbortSignal.timeout(30_000),
+    });
+    if (!response.ok) throw new GraphApiError(`Could not download the file: HTTP ${response.status}`, response.status, null, null);
+    const chunks: Uint8Array[] = [];
+    let size = 0;
+    for await (const chunk of (response.body ?? []) as AsyncIterable<Uint8Array>) {
+      size += chunk.byteLength;
+      if (size > limit) throw new Error(`The file is larger than ${Math.round(limit / 1024)} KB.`);
+      chunks.push(chunk);
+    }
+    return Buffer.concat(chunks);
+  }
+
+  async function graph<T>(path: string, init: RequestInit = {}): Promise<T> {
     if (!path.startsWith("http") && !path.startsWith("/")) throw new Error(`Invalid Graph path: ${path}`);
     const url = path.startsWith("http") ? path : `${base}${path}`;
-    if (!TOKEN_HOSTS.has(new URL(url).hostname)) throw new Error("Refusing to send the access token outside Meta's API hosts.");
+    assertTokenHost(url);
     const method = (init.method ?? "GET").toUpperCase();
     // Multipart bodies (FormData) can be re-sent; streams could not, but we never use them.
     for (let attempt = 1; ; attempt++) {
@@ -113,7 +137,9 @@ export function createGraph(config: Pick<Config, "accessToken" | "graphVersion">
       const backoff = baseDelay * 2 ** (attempt - 1);
       await sleep(Math.min(30_000, result.retryAfterMs ?? backoff + Math.random() * backoff * 0.25));
     }
-  };
+  }
+
+  return Object.assign(graph, { download });
 }
 
 export type Graph = ReturnType<typeof createGraph>;

@@ -1,6 +1,5 @@
-import { appendFileSync, existsSync, readFileSync } from "node:fs";
-
-import { phoneKey } from "./phone.js";
+import { JsonlFile } from "./jsonl.js";
+import { contactKey } from "./phone.js";
 
 /**
  * Keywords that mean "stop messaging me", in the languages this server is most
@@ -18,6 +17,16 @@ export const DEFAULT_KEYWORDS = [
   "basta", "disiscrivimi", "non voglio ricevere",
   "abmelden", "stopp",
   "arret", "arreter", "desabonner", "se desabonner",
+];
+
+/** Words that lift an opt-out. Only read when the contact is opted out, so "voltar" elsewhere means nothing. */
+export const OPT_IN_KEYWORDS = [
+  "start", "unstop", "resume", "subscribe",
+  "voltar", "quero voltar", "voltar a receber", "quero receber", "reativar",
+  "reanudar", "quiero recibir",
+  "riprendi", "riattiva", "voglio ricevere",
+  "starten", "fortsetzen",
+  "reprendre", "reactiver",
 ];
 
 const normalize = (text: string) =>
@@ -40,74 +49,139 @@ export function isOptOutMessage(text: string): boolean {
   return defaultMatcher(text);
 }
 
+const optInWords = new Set(OPT_IN_KEYWORDS.map(normalize));
+
+export function isOptInMessage(text: string): boolean {
+  return optInWords.has(normalize(text));
+}
+
 export interface OptOutEntry {
   contact: string;
   at: number;
   reason: string;
 }
 
-/** Numbers that asked not to be contacted. Persisted as JSON lines when a file is given. */
-export class SuppressionList {
-  private entries = new Map<string, OptOutEntry>();
+type OptOutRecord = OptOutEntry & { removed?: boolean };
 
-  constructor(private readonly file: string | null = null) {
-    if (file && existsSync(file)) {
-      for (const line of readFileSync(file, "utf8").split("\n")) {
-        if (!line.trim()) continue;
-        try {
-          const entry = JSON.parse(line) as OptOutEntry & { removed?: boolean };
-          if (entry.removed) this.entries.delete(entry.contact);
-          else this.entries.set(entry.contact, entry);
-        } catch {
-          /* skip corrupt line */
-        }
-      }
+/** People who asked not to be contacted. Persisted as JSON lines when a file is given. */
+export class SuppressionList {
+  private entries = new Map<string, OptOutRecord>();
+  private readonly file: JsonlFile | null;
+  private unsaved: OptOutRecord[] = [];
+  /** Runs before every lookup, so opt-outs received elsewhere are known first. */
+  beforeRead: (() => void) | null = null;
+
+  constructor(file: string | null = null) {
+    this.file = file ? new JsonlFile(file) : null;
+    this.sync();
+  }
+
+  private sync(): void {
+    this.beforeRead?.();
+    for (const r of this.file?.readNew<OptOutRecord>() ?? []) {
+      if (typeof r?.contact !== "string") continue;
+      const contact = contactKey(r.contact);
+      this.entries.set(contact, { ...r, contact });
+    }
+  }
+
+  private write(record: OptOutRecord): void {
+    // Memory first: even if the disk is full, this run must respect the opt-out.
+    this.entries.set(record.contact, record);
+    if (this.file) this.unsaved.push(record);
+    this.save();
+  }
+
+  /** Throws when the disk refuses; what is left is saved by the next call (Meta redelivers the event). */
+  private save(): void {
+    while (this.unsaved.length) {
+      this.file!.append(this.unsaved[0]);
+      this.unsaved.shift();
     }
   }
 
   has(contact: string): boolean {
-    return this.entries.has(phoneKey(contact));
+    this.sync();
+    const entry = this.entries.get(contactKey(contact));
+    return entry != null && !entry.removed;
+  }
+
+  /** When this contact last opted out or back in (0 = never). */
+  changedAt(contact: string): number {
+    this.sync();
+    return this.entries.get(contactKey(contact))?.at ?? 0;
   }
 
   add(contact: string, reason: string, at = Date.now()): OptOutEntry {
-    const digits = phoneKey(contact);
-    const existing = this.entries.get(digits);
-    if (existing) return existing;
-    const entry = { contact: digits, at, reason };
-    this.entries.set(digits, entry);
-    if (this.file) appendFileSync(this.file, `${JSON.stringify(entry)}\n`);
+    this.sync();
+    const key = contactKey(contact);
+    const existing = this.entries.get(key);
+    if (existing && !existing.removed) {
+      this.save();
+      return existing;
+    }
+    const entry = { contact: key, at, reason };
+    this.write(entry);
     return entry;
   }
 
+  /** Only the contact's own message may lead here: no tool lets an agent undo an opt-out. */
+  remove(contact: string, reason: string, at = Date.now()): void {
+    if (this.has(contact)) this.write({ contact: contactKey(contact), at, reason, removed: true });
+  }
+
   list(): OptOutEntry[] {
-    return [...this.entries.values()].sort((a, b) => b.at - a.at);
+    this.sync();
+    return [...this.entries.values()].filter((e) => !e.removed).sort((a, b) => b.at - a.at);
   }
 }
 
 interface OptOutEvent {
   type: string;
   from?: string;
+  userId?: string | null;
   kind?: string;
   text?: string;
   timestamp?: number;
 }
 
+export interface OptOutHandlerOptions {
+  onOptIn?: (contact: string) => void;
+  /** Other keys the same person is known by (phone number and user id). */
+  identities?: (contact: string) => Iterable<string>;
+}
+
 /**
- * Turns incoming webhook events into opt-outs. Only typed text counts: tapping a
- * button or list row titled "Stop" that the agent offered is a menu choice, not a
- * request to be left alone.
+ * Turns incoming webhook events into opt-outs, and lifts them when the person asks to
+ * come back. Only typed text counts: tapping a button or list row titled "Stop" that the
+ * agent offered is a menu choice, not a request to be left alone.
  */
 export function createOptOutHandler(
   suppression: SuppressionList,
   isOptOut: (text: string) => boolean,
   onOptOut: (contact: string) => void = () => {},
+  options: OptOutHandlerOptions = {},
 ): (events: OptOutEvent[]) => void {
   return (events) => {
     for (const e of events) {
-      if (e.type !== "message" || e.kind !== "text" || !e.from || !e.text || !isOptOut(e.text)) continue;
-      if (suppression.has(e.from)) continue;
-      suppression.add(e.from, `replied "${e.text.slice(0, 40)}"`, e.timestamp);
-      onOptOut(phoneKey(e.from));
+      if (e.type !== "message" || !e.from) continue;
+      const at = e.timestamp ?? Date.now();
+      const ids = new Set([contactKey(e.from), ...(e.userId ? [e.userId] : []), ...(options.identities?.(e.from) ?? [])]);
+      const blocked = [...ids].filter((id) => suppression.has(id));
+      const text = e.kind === "text" ? (e.text ?? "") : "";
+      // Deliveries can arrive late or twice: an old STOP must not undo a newer "start", nor the reverse.
+      const latest = [...ids].every((id) => suppression.changedAt(id) <= at);
+
+      if (latest && isOptOut(text)) {
+        for (const id of ids) suppression.add(id, `replied "${text.slice(0, 40)}"`, at);
+        if (blocked.length === 0) onOptOut(contactKey(e.from));
+      } else if (latest && blocked.length > 0 && isOptInMessage(text)) {
+        for (const id of ids) suppression.remove(id, `replied "${text.slice(0, 40)}"`, at);
+        options.onOptIn?.(contactKey(e.from));
+      } else if (blocked.length > 0 && blocked.length < ids.size) {
+        // Opted out under one identity, now seen with another: the block follows the person.
+        for (const id of ids) suppression.add(id, "same person as an opted-out contact", suppression.changedAt(blocked[0]));
+      }
     }
   };
 }

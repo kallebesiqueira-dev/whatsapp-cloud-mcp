@@ -1,6 +1,6 @@
 import type { Config } from "./config.js";
 import type { SuppressionList } from "./optout.js";
-import { phoneKey } from "./phone.js";
+import { contactKey } from "./phone.js";
 
 /**
  * Safety rails for agents: an optional recipient allowlist and a per-minute cap,
@@ -21,8 +21,8 @@ export class SendGuard {
         `${to} opted out of messages (asked to stop). Sending is blocked to protect the contact and your number's quality rating.`,
       );
     }
-    const allow = this.config.allowedRecipients.map(phoneKey);
-    if (allow.length > 0 && !allow.includes(phoneKey(to))) {
+    const allow = this.config.allowedRecipients.map(contactKey);
+    if (allow.length > 0 && !allow.includes(contactKey(to))) {
       throw new Error(
         `Recipient ${to} is not in WHATSAPP_ALLOWED_RECIPIENTS. Add it there to allow messages to this number.`,
       );

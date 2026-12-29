@@ -50,9 +50,9 @@ describe("MCP surface", () => {
     ctx = await setup();
   });
 
-  it("exposes 20 tools with annotations, 3 resources and 3 prompts", async () => {
+  it("exposes 22 tools with annotations, 3 resources and 3 prompts", async () => {
     const { tools } = await ctx.client.listTools();
-    expect(tools).toHaveLength(20);
+    expect(tools).toHaveLength(22);
     expect(tools.find((t) => t.name === "delete_template")?.annotations?.destructiveHint).toBe(true);
     expect((await ctx.client.listResources()).resources.map((r) => r.uri).sort()).toEqual([
       "whatsapp://conversations",
