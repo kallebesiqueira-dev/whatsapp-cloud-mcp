@@ -14,7 +14,7 @@ Passaram mais de 24 horas desde a última mensagem do contato. Use um modelo apr
 
 ## Quanto custa?
 
-O servidor é gratuito e de código aberto (MIT). A Meta cobra por mensagem em algumas categorias, conforme o país. Consulte a tabela de preços atual da Meta.
+O servidor é gratuito e de código aberto (MIT). A Meta cobra por mensagem entregue, conforme a categoria e o país. Desde 1º de outubro de 2026 isso inclui as respostas livres dentro da janela de 24 horas, depois das primeiras 1.000 por número a cada mês. Consulte a tabela de preços atual da Meta.
 
 ## Um cliente respondeu "Cancelar" e continua recebendo mensagens. Está certo?
 
@@ -22,4 +22,4 @@ Sim. "Cancelar" normalmente quer dizer *cancelar o horário*, não *parar de rec
 
 ## Como desfaço um descadastro feito por engano?
 
-Apague a linha no arquivo definido em `WHATSAPP_OPTOUT_FILE` e reinicie o servidor. De propósito, não existe ferramenta para isso: um agente nunca deve conseguir voltar a mandar mensagens para quem pediu para parar.
+Se a pessoa quer voltar a receber, ela escreve VOLTAR e o bloqueio acaba. Para corrigir um engano você mesmo, apague a linha no arquivo definido em `WHATSAPP_OPTOUT_FILE` e reinicie o servidor. De propósito, não existe ferramenta para isso: um agente nunca deve conseguir voltar a mandar mensagens para quem pediu para parar.

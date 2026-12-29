@@ -76,5 +76,5 @@ Terminate TLS at the proxy. Meta only calls https webhooks.
 - [ ] One replica, or sticky routing / shared storage for the opt-out and idempotency files.
 - [ ] `MCP_HTTP_AUTH_TOKEN` long and random, `MCP_HTTP_HOST` on `127.0.0.1` unless a proxy sits in front.
 - [ ] Webhook subscribed to **messages**, with the app secret set.
-- [ ] `WHATSAPP_MAX_PER_MINUTE` suited to your messaging tier.
+- [ ] `WHATSAPP_MAX_PER_MINUTE` suited to your messaging limit.
 - [ ] Your client or app asks a person before every send.

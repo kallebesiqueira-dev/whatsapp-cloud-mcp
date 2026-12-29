@@ -7,7 +7,8 @@ const json = (uri: string, data: unknown) => ({
 });
 
 /** Read-only context the client can attach without a tool call. */
-export function registerResources(server: McpServer, { wa, inbox, webhookEnabled }: ToolContext) {
+export function registerResources(server: McpServer, ctx: ToolContext) {
+  const { wa, inbox } = ctx;
   server.registerResource(
     "templates",
     "whatsapp://templates",
@@ -18,7 +19,7 @@ export function registerResources(server: McpServer, { wa, inbox, webhookEnabled
   server.registerResource(
     "phone",
     "whatsapp://phone",
-    { title: "Business phone status", description: "Number, verified name, quality rating and messaging tier", mimeType: "application/json" },
+    { title: "Business phone status", description: "Number, verified name, quality rating and messaging limit", mimeType: "application/json" },
     async (uri) => json(uri.href, await wa.phoneInfo()),
   );
 
@@ -26,7 +27,7 @@ export function registerResources(server: McpServer, { wa, inbox, webhookEnabled
     "conversations",
     "whatsapp://conversations",
     { title: "Recent conversations", description: "Contacts who wrote recently (requires the webhook inbox)", mimeType: "application/json" },
-    async (uri) => json(uri.href, webhookEnabled ? inbox.conversations(50) : { error: "inbox is off" }),
+    async (uri) => json(uri.href, ctx.webhookEnabled ? inbox.conversations(50) : { error: "inbox is off" }),
   );
 }
 

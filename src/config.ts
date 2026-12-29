@@ -1,9 +1,13 @@
+import { contactKey } from "./phone.js";
+
 export interface Config {
+  /** Simulated WhatsApp: nothing reaches Meta. */
+  demo: boolean;
   accessToken: string;
   phoneNumberId: string;
   wabaId: string | null;
   graphVersion: string;
-  /** Digits-only E.164 numbers the server may message. Empty = any number. */
+  /** People the server may message (normalized phone numbers or user ids). Empty = any number. */
   allowedRecipients: string[];
   /** When true, send tools validate and return the payload without calling Meta. */
   dryRun: boolean;
@@ -18,6 +22,8 @@ export interface Config {
   };
   /** Where received messages are persisted (JSON lines). null = memory only. */
   inboxFile: string | null;
+  /** Forget received messages after this many days (0 = keep the latest 5000 events). */
+  inboxDays: number;
   /** Append-only JSON-lines log of every outgoing action. */
   auditFile: string | null;
   /** Opt-out (STOP) list, persisted as JSON lines. */
@@ -38,6 +44,8 @@ export interface Config {
   http: { port: number; host: string; authToken: string | null; path: string };
 }
 
+export const DEFAULT_GRAPH_VERSION = "v27.0";
+
 function bool(value: string | undefined): boolean {
   return value != null && ["1", "true", "yes", "on"].includes(value.trim().toLowerCase());
 }
@@ -52,7 +60,23 @@ function opt(value: string | undefined): string | null {
   return trimmed ? trimmed : null;
 }
 
-export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
+/** Everything a demo needs, and nothing of the real account: no token, no files, no webhook port. */
+function demoEnv(env: NodeJS.ProcessEnv): NodeJS.ProcessEnv {
+  return {
+    WHATSAPP_ACCESS_TOKEN: "demo",
+    WHATSAPP_PHONE_NUMBER_ID: "100000000000001",
+    WHATSAPP_BUSINESS_ACCOUNT_ID: "100000000000002",
+    MCP_TRANSPORT: env.MCP_TRANSPORT,
+    MCP_HTTP_PORT: env.MCP_HTTP_PORT,
+    MCP_HTTP_HOST: env.MCP_HTTP_HOST,
+    MCP_HTTP_PATH: env.MCP_HTTP_PATH,
+    MCP_HTTP_AUTH_TOKEN: env.MCP_HTTP_AUTH_TOKEN,
+  };
+}
+
+export function loadConfig(source: NodeJS.ProcessEnv = process.env): Config {
+  const demo = bool(source.WHATSAPP_DEMO);
+  const env = demo ? demoEnv(source) : source;
   const accessToken = opt(env.WHATSAPP_ACCESS_TOKEN);
   const phoneNumberId = opt(env.WHATSAPP_PHONE_NUMBER_ID);
   const missing = [
@@ -62,7 +86,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
   if (missing.length) {
     throw new Error(
       `Missing required environment variable(s): ${missing.join(", ")}. ` +
-        "See https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp#configuration",
+        "See https://github.com/kallebesiqueira-dev/whatsapp-cloud-mcp#-configuration, or run with --demo to try it without a Meta account.",
     );
   }
 
@@ -73,13 +97,14 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
     throw new Error("MCP_TRANSPORT=http requires MCP_HTTP_AUTH_TOKEN (clients send it as a Bearer token).");
   }
   return {
+    demo,
     accessToken: accessToken!,
     phoneNumberId: phoneNumberId!,
     wabaId: opt(env.WHATSAPP_BUSINESS_ACCOUNT_ID),
-    graphVersion: opt(env.WHATSAPP_GRAPH_VERSION) ?? "v23.0",
+    graphVersion: opt(env.WHATSAPP_GRAPH_VERSION) ?? DEFAULT_GRAPH_VERSION,
     allowedRecipients: (env.WHATSAPP_ALLOWED_RECIPIENTS ?? "")
       .split(",")
-      .map((value) => value.replace(/\D/g, ""))
+      .map(contactKey)
       .filter(Boolean),
     dryRun: bool(env.WHATSAPP_DRY_RUN),
     maxPerMinute: int(env.WHATSAPP_MAX_PER_MINUTE, 20),
@@ -91,6 +116,7 @@ export function loadConfig(env: NodeJS.ProcessEnv = process.env): Config {
       path: opt(env.WHATSAPP_WEBHOOK_PATH) ?? "/webhook",
     },
     inboxFile: opt(env.WHATSAPP_INBOX_FILE),
+    inboxDays: int(env.WHATSAPP_INBOX_DAYS, 0),
     auditFile: opt(env.WHATSAPP_AUDIT_FILE),
     suppressionFile: opt(env.WHATSAPP_OPTOUT_FILE),
     dedupeSeconds: int(env.WHATSAPP_DEDUPE_SECONDS, 60),

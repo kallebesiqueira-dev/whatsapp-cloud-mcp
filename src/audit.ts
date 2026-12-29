@@ -1,4 +1,4 @@
-import { appendFileSync } from "node:fs";
+import { JsonlFile } from "./jsonl.js";
 
 export interface AuditRecord {
   at: string;
@@ -7,7 +7,7 @@ export interface AuditRecord {
   type?: string;
   template?: string;
   messageId?: string | null;
-  outcome: "sent" | "dry_run" | "duplicate" | "blocked" | "error" | "uncertain";
+  outcome: "sent" | "dry_run" | "duplicate" | "blocked" | "error" | "uncertain" | "unblocked";
   error?: string;
 }
 
@@ -17,12 +17,16 @@ export interface AuditRecord {
  * and did it work" without becoming a copy of customer conversations.
  */
 export class AuditLog {
-  constructor(private readonly file: string | null) {}
+  private readonly file: JsonlFile | null;
+
+  constructor(file: string | null) {
+    this.file = file ? new JsonlFile(file) : null;
+  }
 
   write(record: Omit<AuditRecord, "at">): void {
     if (!this.file) return;
     try {
-      appendFileSync(this.file, `${JSON.stringify({ at: new Date().toISOString(), ...record })}\n`);
+      this.file.append({ at: new Date().toISOString(), ...record });
     } catch {
       /* auditing must never break sending */
     }

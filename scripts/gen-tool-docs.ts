@@ -16,8 +16,8 @@ type Prop = { type?: string | string[]; description?: string; enum?: string[]; d
 const groups: [string, string, string[]][] = [
   ["Sending", "Outgoing messages. Every send goes through the guardrail pipeline (opt-out, allowlist, rate limit, dedupe, template validation).", ["send_template", "send_text", "send_media", "send_buttons", "send_list", "send_location", "send_reaction", "mark_as_read"]],
   ["Templates", "Template management on the WhatsApp Business Account (needs `WHATSAPP_BUSINESS_ACCOUNT_ID`).", ["list_templates", "create_template", "delete_template"]],
-  ["Media", "Upload files once and reuse the id, or look up media you received.", ["upload_media", "get_media"]],
-  ["Inbox", "Messages and delivery statuses received through the webhook.", ["list_conversations", "get_messages", "get_message_status"]],
+  ["Media", "Upload files once and reuse the id, or look up media you received.", ["view_media", "upload_media", "get_media"]],
+  ["Inbox", "Messages and delivery statuses received through the webhook.", ["list_conversations", "get_messages", "wait_for_reply", "get_message_status"]],
   ["Account & consent", "Number health, opt-outs and server status.", ["get_phone_info", "list_opt_outs", "add_opt_out", "server_status"]],
 ];
 

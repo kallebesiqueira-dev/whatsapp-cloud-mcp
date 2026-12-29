@@ -4,6 +4,7 @@ When Meta refuses a call, the tool result says what happened and, for the most c
 
 | Code | Meaning | Hint the agent gets |
 |---|---|---|
+| `131062` | A one-time-password template was sent to a user id | Use the person's phone number |
 | `131047` | Outside the 24-hour window | Send an approved template instead of free text |
 | `131026` | Recipient can't receive the message | Not on WhatsApp, old app version, or hasn't accepted the terms |
 | `131030` | Number not on the test number's list | Add it in the Meta dashboard (WhatsApp → API Setup) |

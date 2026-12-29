@@ -14,11 +14,19 @@ More than 24 hours passed since the contact last wrote to you. Send an approved 
 
 ## How much does it cost?
 
-The server is free and open source (MIT). Meta charges per message for some categories (marketing, utility outside the service window, authentication) depending on the country. Check Meta's current pricing for your market.
+The server is free and open source (MIT). Meta charges per delivered message, by category and country. Since 1 October 2026 that includes free-form replies inside the 24-hour window, after the first 1,000 per number each month. Check Meta's current pricing for your market.
 
 ## Can several agents share one number?
 
 Yes: run the server once in [HTTP mode](./deployment) and point every client at it. Guardrails and the opt-out list are then shared.
+
+## Can I use it in Claude and Cursor at the same time?
+
+Yes. Give both the same `WHATSAPP_WEBHOOK_PORT` and the same files, with absolute paths. One of them receives the webhook; the other reads the shared files and takes over when the first one closes.
+
+## A contact has no phone number, only something like `US.1349…`. What is it?
+
+A person who uses a WhatsApp username can hide their number. Meta then identifies them by a business-scoped user id. Use it anywhere you would use a phone number. Only one-time-password templates can't be sent to it.
 
 ## Can it read my old chats?
 
@@ -30,4 +38,4 @@ Yes. "Cancelar" usually means *cancel the appointment*, not *stop messaging me*.
 
 ## How do I undo an opt-out added by mistake?
 
-Remove the line from the file set in `WHATSAPP_OPTOUT_FILE` and restart the server. There is no tool for it on purpose: an agent should never be able to re-enable messages for someone who asked to stop.
+If the contact wants messages again, they write START, VOLTAR or RIATTIVA and the block is lifted. To fix a mistake yourself, remove the line from the file set in `WHATSAPP_OPTOUT_FILE` and restart the server. There is no tool for it on purpose: an agent should never be able to re-enable messages for someone who asked to stop.

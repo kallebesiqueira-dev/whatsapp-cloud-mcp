@@ -2,6 +2,36 @@
 
 ## Unreleased
 
+## 0.4.0
+
+**New**
+
+- **Demo mode:** `--demo` (or `WHATSAPP_DEMO=true`) starts with simulated contacts and templates. No Meta account, no token, nothing sent; the guardrails are the real ones.
+- **`doctor`:** checks token and expiry, permissions, number quality, templates, webhook subscription and files, and says how to fix each problem. `--help` and `--version` too.
+- **`view_media`:** the agent can look at photos and stickers customers send, and read text files.
+- **`wait_for_reply`:** waits up to 50 s for a contact to write back. Send results now include `sentAt`.
+- **WhatsApp usernames:** messages from people who hide their phone number are kept instead of dropped, and every send tool accepts a user id (BSUID).
+- **Opting back in:** a contact who said STOP can write START, VOLTAR, RIATTIVA… to receive messages again. No tool can do it for them.
+- `WHATSAPP_INBOX_DAYS` forgets received messages after a number of days.
+
+**Fixed**
+
+- **A STOP could block nobody:** WhatsApp reports many Brazilian numbers without the ninth digit, so the opt-out, the allowlist, the 24h window and message lookup treated `557998855745` and `+55 79 99885-5745` as two people. They are now one, as are Mexico's extra 1 and Argentina's extra 9. Existing opt-out files are read correctly.
+- **Two clients on one machine:** when the webhook port was taken, the second server crashed. It now keeps working, reads the shared files and takes over the port when the first one closes. Opt-outs and idempotency keys are shared the same way.
+- A message delivered late no longer closes the 24h window or shows up as the latest one.
+- If the disk refused an event, Meta's redelivery was ignored as a duplicate. It is now stored.
+- Without `WHATSAPP_OPTOUT_FILE`, opt-outs are rebuilt from the inbox file after a restart.
+- In HTTP mode the server said "ready" before it was listening.
+
+**Changed**
+
+- Default Graph API version is now `v27.0`. `WHATSAPP_GRAPH_VERSION` still overrides it.
+- `get_phone_info` reads `whatsapp_business_manager_messaging_limit`, since Meta deprecated `messaging_limit_tier`.
+- Data files are readable only by your user (`0600`), and missing folders are created.
+- Docs: Meta charges for free-form replies since 1 October 2026, after 1,000 per number each month.
+
+## 0.3.1 follow-ups
+
 - **Install from npm:** the READMEs and the docs site now use `npx -y @kallebegallo/whatsapp-cloud-mcp`, with an npm badge.
 - **npm trusted publishing:** the release job runs npm 11 on Node 24, so once the package has a trusted publisher on npmjs.com it publishes over OIDC and `NPM_TOKEN` can be deleted.
 - The release job no longer fails when the GitHub release already exists.

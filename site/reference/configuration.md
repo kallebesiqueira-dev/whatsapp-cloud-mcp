@@ -14,7 +14,7 @@ All settings are environment variables.
 | Variable | Default | Description |
 |---|---|---|
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | | WABA id. Needed for template tools and template validation |
-| `WHATSAPP_GRAPH_VERSION` | `v23.0` | Graph API version |
+| `WHATSAPP_GRAPH_VERSION` | `v27.0` | Graph API version |
 
 ## Guardrails
 
@@ -23,6 +23,7 @@ All settings are environment variables.
 | `WHATSAPP_ALLOWED_RECIPIENTS` | any number | Comma-separated numbers the agent may message |
 | `WHATSAPP_MAX_PER_MINUTE` | `20` | Sends per minute (`0` = off) |
 | `WHATSAPP_DRY_RUN` | `false` | Validate and return payloads without sending |
+| `WHATSAPP_DEMO` | `false` | Same as `--demo`: simulated contacts, real account ignored |
 | `WHATSAPP_DEDUPE_SECONDS` | `60` | Identical sends within this window go out once (`0` = off) |
 | `WHATSAPP_VALIDATE_TEMPLATES` | `true` | Check template name, language, status and values before sending |
 | `WHATSAPP_OPTOUT_KEYWORDS` | | Extra opt-out words, comma-separated, matched against the whole message |
@@ -39,6 +40,7 @@ All settings are environment variables.
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | | Token you type in the Meta dashboard |
 | `WHATSAPP_APP_SECRET` | | App secret used to verify `X-Hub-Signature-256`. Required for the webhook |
 | `WHATSAPP_INBOX_FILE` | memory only | Received messages and statuses, as JSON lines |
+| `WHATSAPP_INBOX_DAYS` | `0` | Forget received messages after this many days (`0` = keep the latest 5,000 events) |
 | `WHATSAPP_OPTOUT_FILE` | memory only | Opt-out list, as JSON lines. **Set this in production** |
 | `WHATSAPP_AUDIT_FILE` | off | Append-only audit log, as JSON lines, without message bodies |
 | `WHATSAPP_IDEMPOTENCY_FILE` | memory only | Caller idempotency keys and uncertain sends, as JSON lines. **Set this in production** |

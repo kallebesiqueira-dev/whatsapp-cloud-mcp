@@ -30,7 +30,7 @@ describe("config", () => {
   it("parses allowlist and defaults", () => {
     const c = config({ WHATSAPP_ALLOWED_RECIPIENTS: "+55 75 99999-0000, 39 333 1234567" });
     expect(c.allowedRecipients).toEqual(["5575999990000", "393331234567"]);
-    expect(c.graphVersion).toBe("v23.0");
+    expect(c.graphVersion).toBe("v27.0");
     expect(c.maxPerMinute).toBe(20);
     expect(c.dryRun).toBe(false);
   });
@@ -52,7 +52,7 @@ describe("send", () => {
     const wa = createWhatsApp(config(), f.fn);
     const r = await wa.sendText("+55 75 99999-0000", "Olá *mundo*", { replyTo: "wamid.PREV" });
     expect(r.messageId).toBe("wamid.X");
-    expect(f.calls[0].url).toBe("https://graph.facebook.com/v23.0/123/messages");
+    expect(f.calls[0].url).toBe("https://graph.facebook.com/v27.0/123/messages");
     expect(new Headers(f.calls[0].init?.headers).get("authorization")).toBe("Bearer tok");
     expect(f.body()).toEqual({
       messaging_product: "whatsapp",

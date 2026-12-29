@@ -2,7 +2,7 @@
 
 **whatsapp-cloud-mcp** is a [Model Context Protocol](https://modelcontextprotocol.io) server that connects AI agents (Claude, Cursor, VS Code and any MCP client) to the **official WhatsApp Business Cloud API** from Meta.
 
-The agent gets 20 tools to send templates, text, media, buttons, list menus, locations and reactions, read replies and delivery statuses, and manage templates. Every send passes through a guardrail pipeline, so a looping or confused agent can't spam your contacts or ruin your number's quality rating.
+The agent gets 22 tools to send templates, text, media, buttons, list menus, locations and reactions, read replies, look at photos, wait for an answer, follow delivery statuses, and manage templates. Every send passes through a guardrail pipeline, so a looping or confused agent can't spam your contacts or ruin your number's quality rating.
 
 ## Who it is for
 

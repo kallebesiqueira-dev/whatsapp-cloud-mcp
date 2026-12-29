@@ -28,6 +28,7 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 
 ## <img src="docs/assets/characters/contents.svg" height="64" align="absmiddle" alt=""> Contents
 
+- [Try it in 30 seconds](#-try-it-in-30-seconds)
 - [Why this one](#-why-this-one)
 - [How it works](#-how-it-works)
 - [Tools](#-tools)
@@ -44,6 +45,27 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 - [Roadmap](#-roadmap)
 - [Contributing](#-contributing)
 
+## <img src="docs/assets/characters/bolt.svg" height="64" align="absmiddle" alt=""> Try it in 30 seconds
+
+No Meta account, no token, nothing leaves your machine:
+
+```bash
+claude mcp add whatsapp-demo -- npx -y @kallebegallo/whatsapp-cloud-mcp --demo
+```
+
+Any other client: use `npx` with `["-y", "@kallebegallo/whatsapp-cloud-mcp", "--demo"]` and no `env`. Then ask:
+
+> *"Check my WhatsApp inbox. Look at the photo Ana sent and answer her, then wait for her reply."*
+
+| Demo contact | What it shows |
+|---|---|
+| **Ana** | Sent a photo the agent can look at |
+| **Leo** | Hides his phone number behind a username |
+| **Giulia** | Wrote 30 hours ago: free text fails, only a template works |
+| **Marco** | Answers STOP to anything, and is blocked from then on |
+
+The contacts are simulated, but the guardrails are the real ones.
+
 ## <img src="docs/assets/characters/why.svg" height="64" align="absmiddle" alt=""> Why this one
 
 | | whatsapp-cloud-mcp | WhatsApp Web bots |
@@ -54,6 +76,8 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
 | Delivery and read receipts | ✅ Via signed webhook | Partial |
 | Safe for agents | ✅ Allowlist, rate cap, dedupe, opt-out, dry run | ❌ |
 | STOP / unsubscribe | ✅ Detected in 6 languages, auto-blocked | ❌ |
+| Contacts who hide their number | ✅ Usernames and user ids (BSUID) | n/a |
+| Try it without an account | ✅ `--demo` | ❌ |
 | Runs on | `npx` (stdio), Docker or remote HTTP | A phone or headless browser kept online |
 
 - **Built for agents.** Tool descriptions teach the model the 24h rule, and errors come back with plain-English fixes (`131047 → use a template`).
@@ -69,9 +93,11 @@ An [MCP](https://modelcontextprotocol.io) server that lets Claude, Cursor, VS Co
   A looping agent can't spam your contacts or burn your quality rating.
 - **Resilient.** Exponential backoff with jitter on 429, 5xx and throttling codes honors `Retry-After`, with 30s timeouts.
 - **Auditable.** An append-only JSONL audit trail records every send, block and opt-out, without storing message bodies.
-- **Full MCP surface.** 20 tools with annotations and structured output, 3 resources and 3 prompts, over stdio or Streamable HTTP.
+- **Agents can see and wait.** `view_media` lets the model look at the photo a customer sent, and `wait_for_reply` holds until the person answers, so a whole conversation fits in one request.
+- **One person is one person.** WhatsApp reports many Brazilian numbers without the ninth digit, and people with a username without any number. Opt-outs, allowlist and the 24h window recognize them all, so a STOP always blocks the right contact.
+- **Full MCP surface.** 22 tools with annotations and structured output, 3 resources and 3 prompts, over stdio or Streamable HTTP.
 - **Two-way.** An optional inbox receives messages and statuses, so the agent knows who replied and whether it may still answer freely.
-- **Small and tested.** Strict TypeScript with two runtime dependencies (`@modelcontextprotocol/sdk`, `zod`). 53 tests with coverage thresholds, CI on Node 20/22/24, CodeQL and a Docker smoke test.
+- **Small and tested.** Strict TypeScript with two runtime dependencies (`@modelcontextprotocol/sdk`, `zod`). 86 tests with coverage thresholds, CI on Node 20/22/24, CodeQL and a Docker smoke test.
 
 ## <img src="docs/assets/characters/how.svg" height="64" align="absmiddle" alt=""> How it works
 
@@ -127,12 +153,14 @@ sequenceDiagram
 | `mark_as_read` | Blue ticks plus an optional typing indicator | n/a |
 | `list_templates` | Templates with status, language, body and parameter count | n/a |
 | `create_template` / `delete_template` | Submit or remove templates | n/a |
+| `view_media` | Opens a received photo so the agent can look at it (text files too) | n/a |
 | `upload_media` / `get_media` | Upload from a URL; fetch the download URL of received media | n/a |
-| `get_phone_info` | Number, verified name, quality rating, messaging tier | n/a |
+| `get_phone_info` | Number, verified name, quality rating, messaging limit | n/a |
 | `list_conversations` | Who wrote recently | inbox |
 | `get_messages` | Incoming messages and whether the 24h window is open | inbox |
+| `wait_for_reply` | Waits up to 50 s for the contact to write back | inbox |
 | `get_message_status` | Sent, delivered, read and failed history | inbox |
-| `list_opt_outs` / `add_opt_out` | Contacts who asked to stop; sends to them are blocked | n/a |
+| `list_opt_outs` / `add_opt_out` | Contacts who asked to stop; sends to them are blocked until they write START/VOLTAR | n/a |
 | `server_status` | Active guardrails, dry-run, inbox and opt-out counts | n/a |
 
 ## <img src="docs/assets/characters/rocket.svg" height="64" align="absmiddle" alt=""> Quick start
@@ -205,7 +233,22 @@ Use the same JSON as Claude Desktop.
 
 > 💡 Start with `"WHATSAPP_DRY_RUN": "true"`. Every send tool then returns the exact JSON it *would* post, and nothing leaves your machine.
 
-### 3. Try it
+### 3. Check the setup
+
+```bash
+npx -y @kallebegallo/whatsapp-cloud-mcp doctor
+```
+
+Run it with the same variables as your client. It checks the token and when it expires, the number's quality, templates, webhook subscription and files, and says how to fix what's wrong. It never sends a message or prints a secret.
+
+```
+✓ Token and phone number: +55 75 99999-0000 · My Studio
+✓ Quality rating: GREEN · limit TIER_1K
+! Token lifetime: expires in about 19 h. For production, use a System User token, which doesn't expire
+✗ Meta delivers events: no app is subscribed to this WhatsApp account, so no message will arrive.
+```
+
+### 4. Try it
 
 > *"Check my WhatsApp number's quality rating and list my approved templates."*
 
@@ -218,7 +261,10 @@ WHATSAPP_WEBHOOK_PORT=8787
 WHATSAPP_APP_SECRET=...           # App settings > Basic > App secret
 WHATSAPP_WEBHOOK_VERIFY_TOKEN=... # any string you choose
 WHATSAPP_INBOX_FILE=./inbox.jsonl # optional persistence
+WHATSAPP_OPTOUT_FILE=./optout.jsonl # remember who said STOP
 ```
+
+Using Claude and Cursor at once? Give both the same port and files (absolute paths). One receives the webhook, the other reads the shared files and takes over when the first one closes.
 
 Expose the port and register it with Meta:
 
@@ -273,7 +319,7 @@ Every send goes through the same pipeline, so the rules hold no matter which too
 
 ```mermaid
 flowchart TD
-    A[Tool call from agent] --> B[Normalize to E.164]
+    A[Tool call from agent] --> B[Identify the person<br/>number or user id]
     B --> K1{idempotency_key<br/>already used?}
     K1 -- "sent" --> Y0[Return first result · no second message]
     K1 -- "uncertain" --> X0[Refused until confirm_resend]
@@ -304,11 +350,14 @@ flowchart TD
 |---|---|
 | Agent loops and spam | Allowlist, per-minute cap, idempotency window |
 | Retries that double-send | Optional caller `idempotency_key` (sent at most once, survives restarts); after a timeout the same message is blocked until someone checks it didn't arrive (`confirm_resend`) |
-| Consent | STOP keywords in EN/PT/ES/IT/DE/FR blocked automatically (typed text only; "Cancelar" stays a normal reply), plus `add_opt_out` |
+| Consent | STOP keywords in EN/PT/ES/IT/DE/FR blocked automatically (typed text only; "Cancelar" stays a normal reply), plus `add_opt_out`. Only the contact can undo it, by writing START or VOLTAR; no tool can |
+| Same person, different ids | Brazil with or without the ninth digit, Mexico's 1, Argentina's 9 and user ids (BSUID) count as one contact |
 | Bad template calls | Validated against a 5-minute template cache before sending |
 | Flaky network or throttling | Throttling retried up to 3 times with backoff, jitter and `Retry-After`; a send that timed out is never re-sent blindly, since it may already have been delivered |
 | Forged webhooks | HMAC-SHA256 on the raw body, timing-safe compare, 1 MB limit |
 | Duplicate webhook deliveries | Deduplicated in the inbox |
+| Customer data on disk | Files readable only by your user (`0600`), optional retention with `WHATSAPP_INBOX_DAYS` |
+| Several clients on one machine | They share inbox, opt-outs and idempotency keys through the same files |
 | Compliance and debugging | JSONL audit trail without message bodies |
 | Secrets | Never logged; stdout reserved for the MCP stream |
 | Remote access | Bearer token with timing-safe compare; binds to `127.0.0.1` by default |
@@ -319,7 +368,7 @@ flowchart TD
 | Type | Name | What it gives the agent |
 |---|---|---|
 | Resource | `whatsapp://templates` | Approved templates with parameter counts |
-| Resource | `whatsapp://phone` | Quality rating and messaging tier |
+| Resource | `whatsapp://phone` | Quality rating and messaging limit |
 | Resource | `whatsapp://conversations` | Recent conversations from the inbox |
 | Prompt | `reply_to_customer` | Reads the thread, picks free text or a template by the 24h window, asks before sending |
 | Prompt | `appointment_reminder` | Sends a reminder template and handles rescheduling with a list menu |
@@ -332,16 +381,18 @@ flowchart TD
 | `WHATSAPP_ACCESS_TOKEN` | ✅ | | Cloud API access token |
 | `WHATSAPP_PHONE_NUMBER_ID` | ✅ | | Sender phone number ID |
 | `WHATSAPP_BUSINESS_ACCOUNT_ID` | for templates | | WABA ID |
-| `WHATSAPP_GRAPH_VERSION` | | `v23.0` | Graph API version |
-| `WHATSAPP_ALLOWED_RECIPIENTS` | | (any) | Comma-separated numbers the agent may message |
+| `WHATSAPP_GRAPH_VERSION` | | `v27.0` | Graph API version |
+| `WHATSAPP_ALLOWED_RECIPIENTS` | | (any) | Comma-separated numbers or user ids the agent may message |
 | `WHATSAPP_MAX_PER_MINUTE` | | `20` | Send cap per minute (`0` = off) |
 | `WHATSAPP_DRY_RUN` | | `false` | Validate and return payloads without sending |
+| `WHATSAPP_DEMO` | | `false` | Same as `--demo`: simulated contacts, real account ignored |
 | `WHATSAPP_WEBHOOK_PORT` | | | Enable the inbox webhook on this port |
 | `WHATSAPP_WEBHOOK_HOST` | | `127.0.0.1` | Bind address |
 | `WHATSAPP_WEBHOOK_PATH` | | `/webhook` | Callback path |
 | `WHATSAPP_WEBHOOK_VERIFY_TOKEN` | with webhook | | Token typed in the Meta dashboard |
 | `WHATSAPP_APP_SECRET` | with webhook | | Verifies `X-Hub-Signature-256` |
 | `WHATSAPP_INBOX_FILE` | | | Persist received events as JSON lines |
+| `WHATSAPP_INBOX_DAYS` | | `0` | Forget received messages after this many days (`0` = keep the latest 5,000 events) |
 | `WHATSAPP_OPTOUT_FILE` | | | Persist the opt-out (STOP) list as JSON lines |
 | `WHATSAPP_AUDIT_FILE` | | | Append-only audit log of every send/block |
 | `WHATSAPP_DEDUPE_SECONDS` | | `60` | Identical sends in this window are sent once (`0` = off) |
@@ -377,7 +428,7 @@ stateDiagram-v2
     end note
 ```
 
-**Outside the window the server doesn't switch to a template on its own.** It returns Meta's 131047 with a hint, and the agent (and the person approving) picks the template: which one, in which language, with which values, and whether a paid **marketing** template is appropriate is a business decision. With the webhook on, every free-form send to a contact whose window is closed also comes back with a warning. It isn't refused up front, because the inbox only knows messages received since the server started.
+**Outside the window the server doesn't switch to a template on its own.** It returns Meta's 131047 with a hint, and the agent (and the person approving) picks the template: which one, in which language, with which values, and whether a paid **marketing** template is appropriate is a business decision. With the webhook on, every free-form send to a contact whose window is closed also comes back with a warning. It isn't refused up front, because the inbox may have missed messages while the server was off.
 
 **Who owns the idempotency key?** Both. The server fingerprints every message (SHA-256 of recipient, type and content, 60 s) so an agent repeating itself or firing two identical calls at once sends one message. On top of that, callers can pass their own `idempotency_key` (an order or task id): that message is sent at most once for 24 h, across retries and restarts. Details in the [guardrails guide](https://kallebesiqueira-dev.github.io/whatsapp-cloud-mcp/guide/guardrails#no-double-messages).
 
@@ -391,7 +442,7 @@ classDiagram
       +connect(StdioServerTransport)
     }
     class Tools {
-      20 tools · zod schemas
+      22 tools · zod schemas
       +windowNote()
       +fail() hints
     }
@@ -421,12 +472,14 @@ classDiagram
       +add(events)
       +messages() +conversations()
       +status() +windowOpen()
+      +identities()
     }
     class Config {
       loadConfig(env)
     }
     class SuppressionList {
-      +has() +add() +list()
+      +has() +add() +remove()
+      +list()
     }
     class AuditLog {
       +write(record)
@@ -434,7 +487,19 @@ classDiagram
     class Resources {
       3 resources · 3 prompts
     }
+    class JsonlFile {
+      +append() +readNew()
+      +rewrite()
+    }
+    class Demo {
+      simulated Graph API
+    }
     McpServer --> Resources
+    Inbox --> JsonlFile
+    SuppressionList --> JsonlFile
+    AuditLog --> JsonlFile
+    Demo ..> Graph : replaces fetch
+    Demo --> Inbox : simulated replies
     WhatsApp --> AuditLog
     SendGuard --> SuppressionList
     WebhookServer ..> SuppressionList : STOP replies
@@ -451,8 +516,10 @@ classDiagram
 ```
 src/
 ├── index.ts     # entry: stdio or Streamable HTTP, webhook, graceful shutdown
+├── demo.ts      # simulated WhatsApp for --demo
+├── doctor.ts    # setup checkup
 ├── resources.ts # MCP resources and prompts
-├── optout.ts    # STOP keyword detection + suppression list
+├── optout.ts    # STOP/START detection + suppression list
 ├── audit.ts     # append-only JSONL audit log
 ├── tools.ts     # tool definitions (zod schemas, descriptions, error hints)
 ├── whatsapp.ts  # Cloud API client: messages, templates, media
@@ -461,7 +528,8 @@ src/
 ├── webhook.ts   # signature check, payload parser, HTTP server
 ├── inbox.ts     # deduped event store, conversations, 24h window
 ├── config.ts    # env parsing
-└── phone.ts     # E.164 normalization
+├── jsonl.ts     # private, shareable JSON-lines files
+└── phone.ts     # phone numbers, user ids, one key per person
 ```
 
 ## <img src="docs/assets/characters/chat.svg" height="64" align="absmiddle" alt=""> Example prompts
@@ -471,7 +539,7 @@ src/
 - *"Reply to Maria with a list of Friday slots: 10:00, 14:00 and 16:00."*
 - *"Create a UTILITY template in pt_BR: 'Olá {{1}}, seu pedido {{2}} saiu para entrega.'"*
 - *"Send our price list PDF from https://example.com/prices.pdf to the last 3 people who asked about prices."*
-- *"Is my number's quality rating still green? What's my messaging tier?"*
+- *"Is my number's quality rating still green? What's my messaging limit?"*
 
 ## <img src="docs/assets/characters/faq.svg" height="64" align="absmiddle" alt=""> FAQ
 
@@ -484,7 +552,7 @@ Only to receive messages. Sending works straight from `npx` on your machine. For
 <details>
 <summary><b>Is it free?</b></summary>
 
-The server is MIT-licensed. Meta charges per delivered template message by category and country. Replies inside the 24h window are free. See [Meta's pricing](https://developers.facebook.com/docs/whatsapp/pricing).
+The server is MIT-licensed. Meta charges per delivered message, by category and country. Since 1 October 2026 that includes free-form replies inside the 24h window, after the first 1,000 per number each month. See [Meta's pricing](https://developers.facebook.com/docs/whatsapp/pricing).
 </details>
 
 <details>
@@ -509,7 +577,9 @@ Only in your MCP client's config or environment. The server never logs them, and
 
 - [x] Streamable HTTP transport, Docker image and health check
 - [x] Opt-out handling, idempotency, template validation, audit log
-- [ ] Publish to npm and the official MCP Registry (`server.json` included)
+- [x] Published on npm and the official MCP Registry
+- [x] Usernames (BSUID), demo mode, `doctor`, `view_media` and `wait_for_reply`
+- [ ] Voice messages as text
 - [ ] OAuth 2.1 for remote mode
 - [ ] WhatsApp Flows and product catalog messages
 - [ ] Template carousels and media headers
@@ -526,7 +596,7 @@ PRs are welcome. See [CONTRIBUTING.md](CONTRIBUTING.md). For security issues, se
 
 ```bash
 npm install
-npm test         # 53 tests, no network
+npm test         # 86 tests, no network
 npm run test:coverage
 npm run build
 WHATSAPP_ACCESS_TOKEN=x WHATSAPP_PHONE_NUMBER_ID=1 WHATSAPP_DRY_RUN=1 \

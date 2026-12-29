@@ -1,5 +1,5 @@
 import { createHmac, timingSafeEqual } from "node:crypto";
-import { createServer, type IncomingMessage, type Server, type ServerResponse } from "node:http";
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http";
 import type { Config } from "./config.js";
 import type { Inbox, InboxEvent } from "./inbox.js";
 
@@ -60,24 +60,30 @@ export function parseWebhook(body: unknown): InboxEvent[] {
       if (str(c?.field) !== "messages") continue;
       const value = rec(c?.value);
       if (!value) continue;
-      const names = new Map<string, string>();
+      // People with a username may come without a phone number: only the user id is always there.
+      const profiles = new Map<string, { name: string | null; username: string | null; userId: string | null }>();
       for (const contact of arr(value.contacts)) {
         const ct = rec(contact);
-        const id = str(ct?.wa_id);
-        const name = str(rec(ct?.profile)?.name);
-        if (id && name) names.set(id, name);
+        const profile = rec(ct?.profile);
+        const userId = str(ct?.user_id);
+        const info = { name: str(profile?.name), username: str(profile?.username), userId };
+        for (const id of [str(ct?.wa_id), userId]) if (id) profiles.set(id, info);
       }
       for (const message of arr(value.messages)) {
         const m = rec(message);
         const id = str(m?.id);
-        const from = str(m?.from);
+        const phone = str(m?.from);
+        const from = phone ?? str(m?.from_user_id);
         if (!m || !id || !from) continue;
+        const profile = profiles.get(from) ?? profiles.get(str(m.from_user_id) ?? "");
         const { kind, text, mediaId } = describeMessage(m);
         events.push({
           type: "message",
           id,
           from,
-          name: names.get(from) ?? null,
+          userId: str(m.from_user_id) ?? profile?.userId ?? null,
+          username: profile?.username ?? null,
+          name: profile?.name ?? null,
           kind,
           text,
           mediaId,
@@ -94,7 +100,7 @@ export function parseWebhook(body: unknown): InboxEvent[] {
         events.push({
           type: "status",
           id,
-          recipient: str(s.recipient_id) ?? "",
+          recipient: str(s.recipient_id) ?? str(s.recipient_user_id) ?? "",
           status: state,
           error: err ? `${err.code ?? ""} ${str(err.title) ?? str(err.message) ?? ""}`.trim() : null,
           timestamp: Number(str(s.timestamp) ?? 0) * 1000 || Date.now(),
@@ -179,13 +185,24 @@ export function readBody(req: IncomingMessage, limit: number): Promise<Buffer> {
   });
 }
 
-/** Standalone webhook server (used with the stdio transport). */
+export interface WebhookListener {
+  /** False while another process holds the port. */
+  readonly listening: boolean;
+  close(): void;
+}
+
+/**
+ * Standalone webhook server (used with the stdio transport). Every MCP client starts its own
+ * copy of this server, so the port is often taken by a sibling: that must not crash this one.
+ * It keeps trying in the background and takes over when the other process exits.
+ */
 export function startWebhookServer(
   config: Config,
   inbox: Inbox,
   log: (msg: string) => void,
   onEvents?: (events: InboxEvent[]) => void,
-): Server | null {
+  retryMs = 15_000,
+): WebhookListener | null {
   const { port, host, appSecret, path } = config.webhook;
   if (!port) return null;
   if (!appSecret) {
@@ -199,6 +216,40 @@ export function startWebhookServer(
     if (url.pathname !== path) return void res.writeHead(404).end();
     handler(req, res);
   });
-  server.listen(port, host, () => log(`Webhook listening on http://${host}:${port}${path}`));
-  return server;
+  let retry: NodeJS.Timeout | undefined;
+  let closed = false;
+  let warned = false;
+  const listen = () => void (closed || server.listen(port, host));
+  server.on("listening", () => {
+    warned = false;
+    log(`Webhook listening on http://${host}:${port}${path}`);
+    inbox.maintain();
+  });
+  server.on("error", (error: NodeJS.ErrnoException) => {
+    if (!warned) {
+      warned = true;
+      log(
+        error.code !== "EADDRINUSE"
+          ? `Webhook could not listen on ${host}:${port}: ${error.message}. Sending still works.`
+          : `Port ${port} is taken, probably by this server running in another client. Sending still works. ` +
+              (config.inboxFile
+                ? "Messages are read from the shared WHATSAPP_INBOX_FILE."
+                : "Set WHATSAPP_INBOX_FILE (the same path in every client) to read messages here too."),
+      );
+    }
+    if (!server.listening) retry = setTimeout(listen, retryMs).unref();
+  });
+  const upkeep = setInterval(() => server.listening && inbox.maintain(), 60 * 60_000).unref();
+  listen();
+  return {
+    get listening() {
+      return server.listening;
+    },
+    close() {
+      closed = true;
+      clearTimeout(retry);
+      clearInterval(upkeep);
+      server.close();
+    },
+  };
 }

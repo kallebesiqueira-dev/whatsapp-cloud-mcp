@@ -13,6 +13,9 @@ hero:
       text: Get started
       link: /guide/getting-started
     - theme: alt
+      text: Try the demo
+      link: /guide/getting-started
+    - theme: alt
       text: Why this one
       link: /guide/introduction
     - theme: alt
@@ -24,20 +27,20 @@ features:
     title: Official API only
     details: Built on Meta's Cloud API, not WhatsApp Web automation, so your business number isn't at risk of a ban.
   - icon: { src: /char-rocket.svg }
-    title: Running in 5 minutes
-    details: One npx command in Claude Desktop, Claude Code, Cursor or VS Code. No build step, no database.
+    title: Try it in 30 seconds
+    details: Add --demo and play with simulated contacts, no Meta account needed. For your real number, it takes one npx command in Claude Desktop, Claude Code, Cursor or VS Code. No build step, no database.
   - icon: { src: /char-clock.svg }
     title: Knows the 24-hour rule
     details: Tool descriptions, errors and the inbox tell the agent when free text works and when it must use a template.
   - icon: { src: /char-responsibly.svg }
     title: Respects consent
     details: STOP replies in six languages block the contact automatically. Allowlists and a per-minute cap stop runaway agents.
-  - icon: { src: /char-bolt.svg }
-    title: Production-grade
-    details: Idempotent sends, template validation, throttling-aware retries, an audit log and signed webhooks.
+  - icon: { src: /char-chat.svg }
+    title: Sees photos, waits for replies
+    details: The agent can look at the picture a customer sent and wait for the answer, all in one conversation.
   - icon: { src: /char-remote.svg }
-    title: Local or remote
-    details: stdio for your desktop, Streamable HTTP with a bearer token for servers, and a Docker image.
+    title: Production-ready, local or remote
+    details: No double messages, template checks, an audit log and signed webhooks. stdio on your desktop, HTTP or Docker on a server.
 ---
 
 <img class="demo" src="/demo.gif" alt="An AI agent sends a WhatsApp reminder template, reads the reply and offers new slots with a list menu" width="900">
