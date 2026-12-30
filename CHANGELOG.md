@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+**Fixed**
+
+- **`wait_for_reply` could repeat a message it had already returned:** `since` compares whole seconds (WhatsApp timestamps have no milliseconds), so a message from the same second as the send passed the filter again. The new `after_message_id` takes the `messageId` of a send (or the id of the last message seen) and returns only what arrived after it; `since` remains as the fallback when that event hasn't arrived yet.
+
 ## 0.4.0
 
 **New**

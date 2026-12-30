@@ -399,21 +399,29 @@ export function registerTools(server: McpServer, ctx: ToolContext) {
     {
       title: "Wait for a reply",
       description:
-        "Wait until a contact writes back and return their messages, so you can hold a conversation without polling get_messages. After sending, pass the sentAt of that send as `since` so a quick reply isn't missed. If nobody answers in time it returns replied: false: tell the user and stop, don't loop for hours.",
+        "Wait until a contact writes back and return their messages, so you can hold a conversation without polling get_messages. After sending, pass the messageId of that send as `after_message_id` so a quick reply isn't missed and older messages aren't repeated. If nobody answers in time it returns replied: false: tell the user and stop, don't loop for hours.",
       inputSchema: {
         from: z.string().describe("Phone number or user id of the contact"),
+        after_message_id: z.string().optional().describe("Only messages received after this one (wamid). Use the messageId of your last send, or the id of the last message you saw"),
         since: z.string().datetime({ offset: true }).optional().describe("Only messages after this moment (ISO 8601). Default: now"),
         timeout_seconds: z.number().int().min(1).max(50).default(40),
       },
       annotations: { readOnlyHint: true },
     },
-    async (a: { from: string; since?: string; timeout_seconds: number }, extra: { signal?: AbortSignal }) => {
+    async (a: { from: string; after_message_id?: string; since?: string; timeout_seconds: number }, extra: { signal?: AbortSignal }) => {
       if (!ctx.webhookEnabled) return ok(inboxDisabled);
       // WhatsApp timestamps have no milliseconds, so compare whole seconds.
       const since = Math.floor((a.since ? Date.parse(a.since) : Date.now()) / 1000) * 1000;
+      // Whole seconds tie, so the clock alone can repeat a message already answered. Without an
+      // explicit `since`, whatever is in the inbox right now is not the reply being waited for.
+      const old = a.since ? null : new Set(inbox.messages({ from: a.from, limit: 50 }).map((m) => m.id));
       const deadline = Date.now() + a.timeout_seconds * 1000;
       for (;;) {
-        const messages = inbox.messages({ from: a.from, since, limit: 50 });
+        // The cursor is exact, but only once its event arrived (a send's id comes with its
+        // delivery statuses); until then, or without one, the clock and the snapshot guard.
+        const messages = inbox.knows(a.after_message_id ?? "")
+          ? inbox.messages({ from: a.from, afterId: a.after_message_id, since: a.since ? since : undefined, limit: 50 })
+          : inbox.messages({ from: a.from, since, limit: 50 }).filter((m) => !old?.has(m.id));
         if (messages.length) return ok({ replied: true, messages, window: inbox.windowOpen(a.from) });
         const left = deadline - Date.now();
         if (left <= 0 || extra.signal?.aborted) return ok({ replied: false, waitedSeconds: a.timeout_seconds });

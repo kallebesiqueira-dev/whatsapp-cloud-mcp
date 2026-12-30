@@ -281,6 +281,24 @@ describe("wait_for_reply", () => {
     expect((await call("wait_for_reply", { from: SHORT, since: new Date(Date.now() - 90_000).toISOString() })).data.replied).toBe(true);
     expect((await call("wait_for_reply", { from: SHORT, timeout_seconds: 1 })).data.replied).toBe(false);
   });
+  it("after_message_id does not repeat a message from the same second", async () => {
+    const { call, inbox } = await connect({ fetchImpl: nothing });
+    const second = Math.floor(Date.now() / 1000) * 1000; // `since` ties here, only the cursor can tell them apart
+    const seen = msg(SHORT, "already seen", second);
+    inbox.add([seen]);
+    setTimeout(() => inbox.add([msg(SHORT, "the reply", second)]), 100);
+    const r = await call("wait_for_reply", { from: SHORT, after_message_id: seen.id, timeout_seconds: 5 });
+    expect(r.data.messages).toEqual([expect.objectContaining({ text: "the reply" })]);
+  });
+  it("a send's id works as cursor once its status arrives, and a same-second leftover can't sneak in before that", async () => {
+    const { call, inbox } = await connect({ fetchImpl: nothing });
+    inbox.add([msg(SHORT, "old", Math.floor(Date.now() / 1000) * 1000)]); // passes the whole-second clock, only the snapshot stops it
+    expect((await call("wait_for_reply", { from: SHORT, after_message_id: "wamid.unknown", timeout_seconds: 1 })).data.replied).toBe(false);
+    inbox.add([{ type: "status", id: "wamid.out", recipient: SHORT, status: "sent", error: null, timestamp: Date.now() }]);
+    setTimeout(() => inbox.add([msg(SHORT, "got it!")]), 100);
+    const r = await call("wait_for_reply", { from: SHORT, after_message_id: "wamid.out", timeout_seconds: 5 });
+    expect(r.data).toMatchObject({ replied: true, messages: [{ text: "got it!" }] });
+  });
 });
 
 describe("add_opt_out", () => {

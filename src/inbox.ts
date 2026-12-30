@@ -120,6 +120,12 @@ export class Inbox {
     }
   }
 
+  /** Whether an event with this id (a received message, or a delivery status of a send) has arrived. */
+  knows(id: string): boolean {
+    this.sync();
+    return this.events.some((e) => e.id === id);
+  }
+
   /** Every key this person is known by: phone number and user id. */
   identities(contact: string): Set<string> {
     const key = contactKey(contact);
@@ -130,17 +136,29 @@ export class Inbox {
     return ids;
   }
 
-  private messagesOf(contact?: string): InboxMessage[] {
+  private messagesOf(contact?: string, start = 0): InboxMessage[] {
     this.sync();
-    const all = this.events.filter((e): e is InboxMessage => e.type === "message");
+    const all = (start ? this.events.slice(start) : this.events).filter((e): e is InboxMessage => e.type === "message");
     if (!contact) return all;
     const ids = this.identities(contact);
     return all.filter((e) => ids.has(contactKey(e.from)) || (e.userId != null && ids.has(e.userId)));
   }
 
   /** Oldest first, by the time the person wrote (deliveries can arrive late or out of order). */
-  messages(opts: { from?: string; since?: number; limit?: number } = {}): InboxMessage[] {
-    return this.messagesOf(opts.from)
+  messages(opts: { from?: string; since?: number; afterId?: string; limit?: number } = {}): InboxMessage[] {
+    this.sync();
+    // Timestamps are whole seconds, so two messages can tie; arrival order breaks the tie.
+    // The id may belong to a sent message, whose delivery statuses carry it into the inbox.
+    let start = 0;
+    if (opts.afterId) {
+      for (let i = this.events.length - 1; i >= 0; i--) {
+        if (this.events[i].id === opts.afterId) {
+          start = i + 1;
+          break;
+        }
+      }
+    }
+    return this.messagesOf(opts.from, start)
       .filter((e) => !opts.since || e.timestamp >= opts.since)
       .sort((a, b) => a.timestamp - b.timestamp)
       .slice(-(opts.limit ?? 20));

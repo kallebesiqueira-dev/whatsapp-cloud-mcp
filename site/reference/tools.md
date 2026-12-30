@@ -220,11 +220,12 @@ Read incoming messages, optionally from one contact. Includes whether the 24h re
 
 ### `wait_for_reply` <Badge type="tip" text="read-only" />
 
-Wait until a contact writes back and return their messages, so you can hold a conversation without polling get_messages. After sending, pass the sentAt of that send as `since` so a quick reply isn't missed. If nobody answers in time it returns replied: false: tell the user and stop, don't loop for hours.
+Wait until a contact writes back and return their messages, so you can hold a conversation without polling get_messages. After sending, pass the messageId of that send as `after_message_id` so a quick reply isn't missed and older messages aren't repeated. If nobody answers in time it returns replied: false: tell the user and stop, don't loop for hours.
 
 | Parameter | Type | Required | Description |
 |---|---|---|---|
 | `from` | string | yes | Phone number or user id of the contact |
+| `after_message_id` | string |  | Only messages received after this one (wamid). Use the messageId of your last send, or the id of the last message you saw |
 | `since` | string |  | Only messages after this moment (ISO 8601). Default: now |
 | `timeout_seconds` | integer |  | ≥ 1, ≤ 50, default `40` |
 
