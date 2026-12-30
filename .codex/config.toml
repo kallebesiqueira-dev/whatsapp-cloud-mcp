@@ -1,0 +1,7 @@
+[mcp_servers.whatsapp-demo]
+command = "npx"
+args = [
+    "-y",
+    "@kallebegallo/whatsapp-cloud-mcp",
+    "--demo",
+]
